@@ -67,13 +67,14 @@ The dashboard opens at <http://127.0.0.1:8765>. Leave the console window open wh
 
 Options: `--no-browser` (don't open the dashboard), `--port 8799` (use another port).
 
+The daily study goal defaults to **1 hour**. Click the goal line under your study time on the dashboard to change it. It's saved in your local `data.db`.
+
 ## Configuration
 
 Everything lives in `config.json`:
 
 | Setting | Default | What it does |
 |---|---|---|
-| `daily_goal_hours` | `4` | Goal shown on the dashboard |
 | `study_subjects` | coursework… | Told to Jev so it knows what counts as studying for you |
 | `always_study_apps` / `always_distracting_apps` | `[]` | Override by process name, e.g. `["Anki.exe"]`, `["Discord.exe"]` |
 | `use_webcam` | `true` | Turn off to track the screen only. "Away" then means no keyboard or mouse input for `input_idle_away_seconds` |

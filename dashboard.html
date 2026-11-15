@@ -76,6 +76,14 @@ button { font: inherit; color: var(--text); cursor: pointer; }
 .goalmeta { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 6px; white-space: nowrap; }
 .goalmeta b { color: var(--text-2); font-weight: 550; }
 .goal.done div { background: var(--good); }
+.goalbtn { border: 0; background: none; padding: 0; font-size: 12px; color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; }
+.goalbtn:hover { color: var(--text); }
+.goalbtn::after { content: " ✎"; text-decoration: none; display: inline-block; margin-left: 2px; }
+.goaledit { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; color: var(--text-2); }
+.goaledit input, .goaledit select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 3px 6px; width: 56px; }
+.goaledit .btn { padding: 3px 10px; font-size: 13px; }
+.btn.primary { background: var(--studying); border-color: var(--studying); color: #fff; }
 
 .split { display: flex; gap: 2px; height: 28px; border-radius: 6px; overflow: hidden; background: var(--track); }
 .split div { min-width: 3px; }
@@ -169,7 +177,14 @@ footer { color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; g
         <div class="eyebrow" id="studiedlabel">Studied today</div>
         <div class="big num" id="studied">0m</div>
         <div class="goal" id="goal"><div style="width:0"></div></div>
-        <div class="goalmeta"><span id="goaltext"></span><b class="num" id="focus"></b></div>
+        <div class="goalmeta"><button class="goalbtn" id="goaltext" title="Change daily goal"></button><b class="num" id="focus"></b></div>
+        <form class="goaledit" id="goaledit" hidden>
+          <span>Daily goal</span>
+          <input type="number" id="goalh" min="0" max="16" step="1" aria-label="Hours"><span>h</span>
+          <select id="goalm" aria-label="Minutes"><option>0</option><option>15</option><option>30</option><option>45</option></select><span>m</span>
+          <button class="btn primary" type="submit">Save</button>
+          <button class="btn" type="button" id="goalcancel">Cancel</button>
+        </form>
       </div>
       <div>
         <div class="split" id="split"></div>
@@ -251,10 +266,11 @@ $("day").onchange = e => e.target.value && setDay(e.target.value);
 function hero(s) {
   const t = s.totals, tracked = LABELS.reduce((a, l) => a + t[l], 0);
   $("studied").textContent = fmtDur(t.studying);
+  goalSecs = s.goal_secs;
   const g = Math.min(1, t.studying / s.goal_secs);
   $("goal").classList.toggle("done", g >= 1);
   $("goal").firstElementChild.style.width = (g * 100) + "%";
-  $("goaltext").textContent = g >= 1 ? `Goal of ${fmtDur(s.goal_secs)} reached` : `${fmtDur(s.goal_secs - t.studying)} to your ${fmtDur(s.goal_secs)} goal`;
+  $("goaltext").textContent = g >= 1 ? `${fmtDur(s.goal_secs)} goal reached` : `${fmtDur(s.goal_secs - t.studying)} to your ${fmtDur(s.goal_secs)} goal`;
   $("focus").textContent = tracked ? `${Math.round(100 * t.studying / tracked)}% focused` : "";
 
   const pct = l => tracked ? 100 * t[l] / tracked : 0;
@@ -274,6 +290,26 @@ function hero(s) {
     kpi("away", "Left the desk", n(s.left_desk.length, "time"), `${fmtDur(t.away)} away · breaks ≥ ${th.left_desk_min_seconds}s`) +
     kpi("looking_away", "Looked away", n(s.looked_away.length, "time"), `${fmtDur(t.looking_away)} total · ≥ ${Math.round(th.looked_away_min_seconds / 60)} min each`);
 }
+
+/* goal editor */
+let goalSecs = 3600;
+$("goaltext").onclick = () => {
+  $("goalh").value = Math.floor(goalSecs / 3600);
+  $("goalm").value = String(Math.round(goalSecs % 3600 / 60 / 15) * 15 % 60);
+  $("goaledit").hidden = false; $("goalh").focus(); $("goalh").select();
+};
+$("goalcancel").onclick = () => { $("goaledit").hidden = true; };
+$("goaledit").onsubmit = async e => {
+  e.preventDefault();
+  const secs = (+$("goalh").value || 0) * 3600 + (+$("goalm").value) * 60;
+  if (secs < 15 * 60) { $("goalh").setCustomValidity("Set at least 15 minutes"); $("goalh").reportValidity(); return; }
+  $("goalh").setCustomValidity("");
+  await fetch("/api/goal", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({secs})});
+  $("goaledit").hidden = true;
+  load();
+};
+$("goalh").oninput = () => $("goalh").setCustomValidity("");
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("goaledit").hidden = true; });
 
 /* ---------- tier 2 ---------- */
 function timeline(s) {

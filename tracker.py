@@ -243,7 +243,23 @@ def db():
         ts REAL, dur REAL, label TEXT, screen TEXT, present REAL, phone REAL,
         looking REAL, app TEXT, title TEXT, sent INTEGER, reason TEXT, tokens INTEGER)""")
     c.execute("CREATE INDEX IF NOT EXISTS ticks_ts ON ticks(ts)")
+    c.execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)")
     return c
+
+
+def get_goal_secs():
+    """Daily goal set from the dashboard; falls back to config, then 1 hour."""
+    with DB_LOCK:
+        row = CONN.execute("SELECT value FROM settings WHERE key='daily_goal_secs'").fetchone()
+    return float(row[0]) if row else CFG.get("daily_goal_hours", 1) * 3600
+
+
+def set_goal_secs(secs):
+    secs = max(15 * 60, min(16 * 3600, float(secs)))
+    with DB_LOCK:
+        CONN.execute("INSERT OR REPLACE INTO settings VALUES('daily_goal_secs', ?)", (str(secs),))
+        CONN.commit()
+    return secs
 
 
 DB_LOCK = threading.Lock()
@@ -425,7 +441,7 @@ def summary(day):
         "phone_pickups": [{"start": s, "secs": d} for s, d in phone],
         "top_study": [{"app": a, "secs": s} for l, a, s in top if l == "studying"][:8],
         "top_distract": [{"app": a, "secs": s} for l, a, s in top if l == "distracted"][:8],
-        "week": week, "goal_secs": CFG.get("daily_goal_hours", 4) * 3600,
+        "week": week, "goal_secs": get_goal_secs(),
         "calls": calls, "tokens": tokens, "ticks": len(rows),
         "usd": tokens * CFG.get("usd_per_million_tokens", 0.042) / 1e6,
         "thresholds": {k: CFG[k] for k in ("left_desk_min_seconds", "looked_away_min_seconds", "phone_min_seconds")},
@@ -461,6 +477,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
+        if self.path == "/api/goal":
+            try:
+                n = int(self.headers.get("Content-Length", 0))
+                secs = set_goal_secs(json.loads(self.rfile.read(n) or b"{}")["secs"])
+            except (ValueError, KeyError, TypeError):
+                return self.send(400, {"error": "send {\"secs\": <number>}"})
+            return self.send(200, {"goal_secs": secs})
         if self.path == "/api/pause":
             STATUS["paused"] = True
         elif self.path == "/api/resume":

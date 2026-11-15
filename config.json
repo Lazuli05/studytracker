@@ -2,8 +2,6 @@
   "jev_url": "https://api.typesafe.ai/v1/systemone",
   "jev_model": "jev-1.14.0",
 
-  "daily_goal_hours": 4,
-
   "study_subjects": "university coursework: reading lecture notes, textbooks, PDFs, papers, writing assignments, coding for class, flashcards, online courses",
   "always_study_apps": [],
   "always_distracting_apps": [],
