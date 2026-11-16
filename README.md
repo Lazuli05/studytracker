@@ -38,6 +38,8 @@ The change detection is a few lines of OpenCV on tiny thumbnails, so it costs al
 
 Labels are combined in priority order: away from desk › on phone › distracted on screen › looking away › studying › other.
 
+**Idle at the desk counts as phone.** If the webcam sees you at the desk but there's been no keyboard or mouse input for 4 minutes (`idle_phone_seconds`), the tracker assumes you're on your phone. It relabels that whole idle stretch, not just the time after the 4-minute mark. Time already labelled "distracted on screen" (e.g. watching a video) or "away" is left alone. Apps in `always_study_apps` are exempt, so list a lecture-video player or e-reader there if you study without touching the computer.
+
 ## Privacy
 
 - Images go to the Jev API **only** when something changes. They are **never written to disk**. The last pair is held in memory so the dashboard's live view can show it, and is dropped when you pause.
@@ -78,6 +80,7 @@ Everything lives in `config.json`:
 | `study_subjects` | coursework… | Told to Jev so it knows what counts as studying for you |
 | `always_study_apps` / `always_distracting_apps` | `[]` | Override by process name, e.g. `["Anki.exe"]`, `["Discord.exe"]` |
 | `use_webcam` | `true` | Turn off to track the screen only. "Away" then means no keyboard or mouse input for `input_idle_away_seconds` |
+| `idle_phone_seconds` | `240` | At the desk with no input this long → counted as phone (whole stretch) |
 | `tick_seconds` | `5` | How often to sample |
 | `heartbeat_seconds` | `90` | Re-check even if nothing changed |
 | `screen_change_fraction` / `webcam_change_fraction` | `0.004` / `0.02` | How much of the thumbnail must change to trigger a check |

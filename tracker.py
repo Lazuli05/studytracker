@@ -44,7 +44,8 @@ def load_api_key():
     return key
 DB_PATH = os.path.join(HERE, "data.db")
 API_KEY = None  # set in main() from apikey.txt / JEV_API_KEY
-LABELS = ["studying","distracted", "phone", "away", "looking_away", "other"]
+LABELS = ["studying", "distracted", "phone", "away", "looking_away", "other"]
+IDLE_PHONE_FROM = ("studying", "other", "looking_away")  # labels the idle-at-desk rule may turn into phone
 
 # ---------------------------------------------------------------- Windows bits
 user32 = ctypes.windll.user32
@@ -344,11 +345,20 @@ def tracker_loop():
 
             label = "away" if no_cam_away else decide(last_answer["screen"], last_answer["cam"])
             app_l = app.lower()
+            study_app = app_l in [x.lower() for x in CFG["always_study_apps"]]
             if label in ("studying", "distracted", "other"):
-                if app_l in [x.lower() for x in CFG["always_study_apps"]]:
+                if study_app:
                     label = "studying"
                 elif app_l in [x.lower() for x in CFG["always_distracting_apps"]]:
                     label = "distracted"
+
+            # At the desk (webcam sees you) but no keyboard/mouse input for a while: assume
+            # the phone. Screen distractions (e.g. a video) and away keep their own label,
+            # and apps listed in always_study_apps (e.g. a lecture player) are exempt.
+            idle_phone = (frame is not None and not study_app
+                          and label in IDLE_PHONE_FROM and idle >= CFG.get("idle_phone_seconds", 240))
+            if idle_phone:
+                label = "phone"
 
             now = time.time()
             dur = min(now - last_tick, tick * 3)  # don't credit sleep/suspend gaps
@@ -358,11 +368,16 @@ def tracker_loop():
                              (now, dur, label, last_answer["screen"], last_answer["present"],
                               last_answer["phone"], last_answer["looking"], app, title[:300],
                               sent, ",".join(reasons) if sent else "", tokens))
+                if idle_phone:  # the whole idle stretch was phone time, not just from now on
+                    CONN.execute(f"UPDATE ticks SET label='phone' WHERE ts>? AND ts<? AND label IN "
+                                 f"({','.join('?' * len(IDLE_PHONE_FROM))})",
+                                 (now - idle, now, *IDLE_PHONE_FROM))
                 CONN.commit()
                 midnight = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
                 STATUS["study_today"] = CONN.execute(
                     "SELECT COALESCE(SUM(dur),0) FROM ticks WHERE ts>=? AND label='studying'", (midnight,)).fetchone()[0]
             STATUS["last"] = {"ts": now, "label": label, "app": app, "title": title[:120],
+                              "idle_phone_secs": idle if idle_phone else 0,
                               "sent": bool(sent), "reasons": reasons if sent else [], **last_answer}
             STATUS["error"] = None
         except urllib.error.HTTPError as e:

@@ -369,7 +369,9 @@ function live(st) {
   $("pilltext").textContent = name; $("pilldot").style.background = color;
   $("pill").classList.toggle("live", !!state && state !== "paused");
   $("verdict").innerHTML = `<span class="dot" style="background:${color}"></span><span>${name}</span>`;
-  $("where").textContent = l && !st.paused ? `${appName(l.app)} · ${l.title || ""}` : "";
+  $("where").textContent = !l || st.paused ? ""
+    : l.idle_phone_secs && state === "phone" ? `No keyboard or mouse for ${fmtDur(l.idle_phone_secs)} while at the desk, counted as phone`
+    : `${appName(l.app)} · ${l.title || ""}`;
   $("where").title = l ? l.title : "";
   $("pause").textContent = st.paused ? "Resume" : "Pause";
   $("err").textContent = st.error || "";

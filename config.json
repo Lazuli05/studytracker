@@ -19,6 +19,7 @@
   "webcam_change_fraction": 0.02,
   "mouse_move_pixels": 40,
   "input_idle_away_seconds": 240,
+  "idle_phone_seconds": 240,
 
   "left_desk_min_seconds": 30,
   "looked_away_min_seconds": 60,
