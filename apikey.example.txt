@@ -1,1 +1,0 @@
-Copy this file to apikey.txt and replace this line with your Jev API key (starts with apikey_).

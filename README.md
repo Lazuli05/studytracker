@@ -2,22 +2,22 @@
 
 <p align="center">
   <b>Find out how much you <i>actually</i> studied today.</b><br>
-  A local Windows app that watches your screen and (optionally) your webcam,<br>
-  asks a vision model what you're doing, and turns it into an honest dashboard.
+  A small Windows app that watches your screen and (optionally) your webcam,<br>
+  asks a vision model what you're doing, and turns it into an honest dashboard.<br>One <code>.exe</code>, no server, no browser.
 </p>
 
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/platform-Windows-0078D4">
-  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
-  <img alt="Runs locally" src="https://img.shields.io/badge/dashboard-localhost%20only-2a78d6">
+  <img alt="Single exe" src="https://img.shields.io/badge/app-single%20.exe-3776AB">
+  <img alt="Runs locally" src="https://img.shields.io/badge/data-stays%20local-2a78d6">
   <img alt="About $0.17/hour" src="https://img.shields.io/badge/cost-~%240.17%2Fhour-1baf7a">
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png">
-  <img alt="Study Tracker dashboard showing 3h 20m studied today, a breakdown of the day, a timeline, top distractions, a 7-day trend and a live view" src="docs/dashboard-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/app-dark.png">
+  <img alt="Study Tracker dashboard showing 3h 20m studied today, a breakdown of the day, a timeline, top distractions, a 7-day trend and a live view" src="docs/app-light.png">
 </picture>
-<p align="center"><sub>Dashboard with demo data</sub></p>
+<p align="center"><sub>The app with demo data. It follows the Windows light/dark setting.</sub></p>
 
 ## What it tracks
 
@@ -30,31 +30,31 @@
 | 🟪 | **Looking away** | You're at the desk but turned away, talking, or resting your head |
 | ⬜ | **Other / idle** | Desktop, file explorer, settings and similar |
 
-On top of the totals, the dashboard counts **phone pickups**, **times you left the desk** and **times you looked away for a minute or more**. It also shows which apps distracted you most and a 7-day trend against your **daily goal**. Click the goal on the dashboard to change it; it defaults to 1 hour.
+On top of the totals, the dashboard counts **phone pickups**, **times you left the desk** and **times you looked away for a minute or more**. It also shows which apps distracted you most and a 7-day trend against your **daily goal**. Click the goal to change it; it defaults to 1 hour. Use **‹ ›** next to *Today* to look back at earlier days, or click a bar in the 7-day chart.
 
-The browser tab title doubles as a status bar: a coloured dot and today's study time, e.g. **`🟢 2:14`**. You can keep the dashboard open in a background tab and glance at it.
+The window title and the tray icon double as a status bar: a coloured dot and today's study time, e.g. **`🟢 2:14`**. Closing the window keeps tracking in the system tray; right-click the tray icon to pause or quit.
 
 ## Quick start
 
-You need **Windows**, **Python 3.10+** and a [Jev](https://typesafe.ai) API key from TypeSafe AI.
+You need **Windows 10 or 11** and a [Jev](https://typesafe.ai) API key from TypeSafe AI.
 
-```bash
+1. Build `StudyTracker.exe` (see below), or grab it from a release if there is one.
+2. Run it. On first launch the **Settings** window asks for your API key.
+3. Study. Close the window to send it to the tray; it keeps tracking until you **Quit** from the tray menu.
+
+Tick **Start Study Tracker when I sign in to Windows** in Settings to have it start minimized in the tray every day.
+
+### Build the exe
+
+You need Python 3.10+.
+
+```bat
 git clone https://github.com/Lazuli05/studytracker.git
 cd studytracker
-pip install -r requirements.txt
+build.bat
 ```
 
-Put your API key in a file called `apikey.txt` next to `tracker.py` (see `apikey.example.txt`). You can also set the `JEV_API_KEY` environment variable instead.
-
-Then double-click **`start.bat`**, or run:
-
-```bash
-python tracker.py
-```
-
-The dashboard opens at <http://127.0.0.1:8765>. Keep the console window open while you study, and use **Pause** on the dashboard when you take a break.
-
-Command-line options: `--no-browser` (don't open the dashboard), `--port 8799` (use another port).
+The result is `dist\StudyTracker.exe`, a single file you can copy anywhere. To run from source instead: `pip install -r requirements.txt` then `python app.py`.
 
 ## How it works
 
@@ -66,7 +66,7 @@ flowchart TD
     C --> E[Label the sample]
     D --> E
     E --> F[(data.db)]
-    F --> G[Dashboard]
+    F --> G[App window]
 ```
 
 - **Sample:** every 5 seconds the tracker takes tiny 96×54 grayscale thumbnails of the screen and webcam. This happens locally and costs nothing.
@@ -78,14 +78,14 @@ flowchart TD
 
 ## Privacy
 
-- Images go to the Jev API **only when something changes**, and are **never written to disk**. The last pair is kept in memory for the dashboard's live view and dropped when you pause.
-- Everything else (labels, app names, window titles) stays on your machine in `data.db`.
-- The dashboard is served only on `127.0.0.1` and loads nothing from the internet.
-- Pausing also releases the webcam. The webcam is optional (`"use_webcam": false`).
+- Images go to the Jev API **only when something changes**, and are **never written to disk**. The last pair is kept in memory for the live view and dropped when you pause.
+- Everything else (labels, app names, window titles) stays on your machine in `%APPDATA%\StudyTracker\data.db`.
+- The app opens no ports and talks to nothing but the Jev API.
+- Pausing also releases the webcam. The webcam is optional: untick it in Settings.
 
 ## Cost
 
-Jev bills images as input tokens at about **$0.042 per million**. One check is about 5.5k tokens with the webcam and 3.7k without, so roughly **$0.0002 per check**. If something changed every 5 seconds the whole time, that's about **$0.17 per hour**; real use is lower because unchanged samples are free. The dashboard footer shows the day's estimated spend.
+Jev bills images as input tokens at about **$0.042 per million**. One check is about 5.5k tokens with the webcam and 3.7k without, so roughly **$0.0002 per check**. If something changed every 5 seconds the whole time, that's about **$0.17 per hour**; real use is lower because unchanged samples are free. The footer of the window shows the day's estimated spend.
 
 Two things keep it cheap:
 
@@ -94,7 +94,7 @@ Two things keep it cheap:
 
 ## Configuration
 
-All settings live in `config.json`:
+The common settings (API key, webcam, what counts as studying, idle → phone minutes, always-study / always-distracting apps, start with Windows) are in the **Settings** window. Everything lives in `%APPDATA%\StudyTracker\`: `config.json`, `apikey.txt` and `data.db`. Settings → *Open data folder* takes you there. `config.json` only holds what you changed; add any of these keys to tune more:
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -122,9 +122,9 @@ All settings live in `config.json`:
 
 | File | What it is |
 |---|---|
-| `tracker.py` | Capture loop, change detection, Jev calls, SQLite storage and the dashboard server |
-| `dashboard.html` | The dashboard: plain HTML and JS, no build step |
-| `config.json` | Settings |
-| `start.bat` | Double-click launcher |
-| `apikey.txt` | Your API key. Gitignored, never commit it |
-| `data.db` | Your tracking history. Gitignored |
+| `app.py` | The window, charts, tray icon and Settings dialog (PySide6) |
+| `core.py` | Capture loop, change detection, Jev calls and SQLite storage |
+| `build.bat` | Builds `dist\StudyTracker.exe` with PyInstaller |
+| `assets/icon.ico` | App icon, made by `tools/make_icon.py` |
+
+You can also set the `JEV_API_KEY` environment variable instead of entering the key in Settings.
