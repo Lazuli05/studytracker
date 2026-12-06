@@ -2,6 +2,7 @@
 import ctypes
 import os
 import sys
+import tempfile
 import time
 import winreg
 from datetime import date, datetime, timedelta
@@ -9,7 +10,7 @@ from datetime import date, datetime, timedelta
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal, QUrl
 from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter,
                            QPainterPath, QPen, QPixmap)
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
                                QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu,
                                QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox,
                                QSystemTrayIcon, QToolTip, QVBoxLayout, QWidget)
@@ -57,6 +58,8 @@ QPushButton#primary { background: %(studying)s; border-color: %(studying)s; colo
 #dayLabel { font-weight: 600; min-width: 110px; }
 QLineEdit, QPlainTextEdit, QSpinBox, QComboBox { background: %(surface)s; border: 1px solid %(border)s;
     border-radius: 6px; padding: 4px 6px; selection-background-color: %(studying)s; }
+QCheckBox::indicator { width: 14px; height: 14px; border: 1.5px solid %(muted)s; border-radius: 4px; background: %(surface)s; }
+QCheckBox::indicator:checked { background: %(studying)s; border-color: %(studying)s; image: url(%(check)s); }
 QToolTip { background: %(surface)s; color: %(text)s; border: 1px solid %(border)s; padding: 6px; }
 QMenu { background: %(surface)s; border: 1px solid %(border)s; padding: 4px; }
 QMenu::item { padding: 6px 18px; border-radius: 4px; }
@@ -68,10 +71,24 @@ def is_dark():
     return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
 
 
+def check_mark_path():
+    path = os.path.join(tempfile.gettempdir(), "studytracker-check.png")
+    if not os.path.exists(path):
+        pm = QPixmap(28, 28)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor("white"), 3.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPolyline([QPointF(7, 14.5), QPointF(12, 19.5), QPointF(21, 9)])
+        p.end()
+        pm.save(path)
+    return path.replace("\\", "/")
+
+
 def apply_theme(app):
     T.clear()
     T.update(DARK if is_dark() else LIGHT)
-    app.setStyleSheet(STYLE % T)
+    app.setStyleSheet(STYLE % dict(T, check=check_mark_path()))
 
 
 def fmt_dur(s):
@@ -509,6 +526,11 @@ class SettingsDialog(QDialog):
         key_row.addWidget(self.key)
         key_row.addWidget(show)
         form.addRow("Jev API key", key_row)
+        get_key = label('<a href="https://typesafe.ai">Get a key from TypeSafe AI</a> · stored only on this PC', "sub")
+        get_key.setOpenExternalLinks(True)
+        form.addRow("", get_key)
+        if first_run or not api_key:
+            self.key.setFocus()
 
         cam_row = QHBoxLayout()
         self.webcam = QCheckBox("Use the webcam")
@@ -518,6 +540,7 @@ class SettingsDialog(QDialog):
         self.cam_index.setValue(cfg["webcam_index"])
         self.cam_index.setPrefix("Camera ")
         cam_row.addWidget(self.webcam)
+        cam_row.addSpacing(12)
         cam_row.addWidget(self.cam_index)
         cam_row.addStretch()
         form.addRow("Webcam", cam_row)
@@ -572,6 +595,36 @@ class SettingsDialog(QDialog):
 
 
 # ---------------------------------------------------------------- main window
+class Switch(QAbstractButton):
+    """A small on/off switch with its label on the left."""
+    def __init__(self, text):
+        super().__init__()
+        self.setCheckable(True)
+        self.setText(text)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def sizeHint(self):
+        return QSize(self.fontMetrics().horizontalAdvance(self.text()) + 54, 30)
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        fm = self.fontMetrics()
+        tw = fm.horizontalAdvance(self.text())
+        p.setPen(QColor(T["text"] if self.isEnabled() else T["muted"]))
+        p.drawText(QRectF(0, 0, tw + 2, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+        track = QRectF(tw + 10, (self.height() - 20) / 2, 36, 20)
+        on = self.isChecked()
+        p.setPen(Qt.NoPen if on else QPen(QColor(T["muted"]), 1.2))
+        p.setBrush(QColor(T["studying"]) if on else QColor(T["surface"]))
+        p.drawRoundedRect(track, 10, 10)
+        r = 7 if on else 6
+        cx = track.right() - 10 if on else track.left() + 10
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("white") if on else QColor(T["muted"]))
+        p.drawEllipse(QPointF(cx, track.center().y()), r, r)
+
+
 def dot_icon(color, size=64):
     pm = QPixmap(size, size)
     pm.fill(Qt.transparent)
@@ -654,6 +707,13 @@ class MainWindow(QMainWindow):
         nl.addWidget(self.day_label)
         nl.addWidget(self.next_btn)
         head.addWidget(nav)
+        self.cam_switch = Switch("Webcam")
+        self.cam_switch.setChecked(bool(self.cfg["use_webcam"]))
+        self.cam_switch.setToolTip("Use the webcam to spot phone use and breaks. Off = screen only.")
+        self.cam_switch.toggled.connect(self.set_webcam)
+        head.addSpacing(6)
+        head.addWidget(self.cam_switch)
+        head.addSpacing(6)
         self.pause_btn = QPushButton("Pause")
         self.settings_btn = QPushButton("Settings")
         head.addWidget(self.pause_btn)
@@ -757,6 +817,7 @@ class MainWindow(QMainWindow):
         lc.body.addLayout(vr)
         self.where = label("", "sub")
         self.where.setTextFormat(Qt.PlainText)
+        self.where.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         lc.body.addWidget(self.where)
         self.shots = QWidget()
         shots = QHBoxLayout(self.shots)
@@ -775,6 +836,12 @@ class MainWindow(QMainWindow):
         self.meters = Meters()
         self.meters.hide()
         lc.body.addWidget(self.meters)
+        self.key_btn = QPushButton("Add API key…")
+        self.key_btn.setObjectName("primary")
+        self.key_btn.setCursor(Qt.PointingHandCursor)
+        self.key_btn.clicked.connect(lambda: self.open_settings(first_run=not self.tracker.api_key))
+        self.key_btn.hide()
+        lc.body.addWidget(self.key_btn, 0, Qt.AlignLeft)
         self.err = label("", "err", wrap=True)
         self.err.setTextFormat(Qt.PlainText)
         lc.body.addWidget(self.err)
@@ -796,9 +863,12 @@ class MainWindow(QMainWindow):
         menu = QMenu()
         self.act_open = QAction("Open Study Tracker", self, triggered=self.show_window)
         self.act_pause = QAction("Pause tracking", self, triggered=self.toggle_pause)
+        self.act_cam = QAction("Use webcam", self, checkable=True)
+        self.act_cam.setChecked(bool(self.cfg["use_webcam"]))
+        self.act_cam.toggled.connect(self.set_webcam)
         act_settings = QAction("Settings…", self, triggered=self.open_settings)
         act_quit = QAction("Quit", self, triggered=self.quit)
-        for a in (self.act_open, self.act_pause, act_settings):
+        for a in (self.act_open, self.act_pause, self.act_cam, act_settings):
             menu.addAction(a)
         menu.addSeparator()
         menu.addAction(act_quit)
@@ -842,6 +912,22 @@ class MainWindow(QMainWindow):
         self.tracker.paused = not self.tracker.paused
         self.tick()
 
+    def set_webcam(self, on):
+        on = bool(on)
+        for w in (self.cam_switch, self.act_cam):
+            if w.isChecked() != on:
+                w.blockSignals(True)
+                w.setChecked(on)
+                w.blockSignals(False)
+        self.cam_switch.update()
+        if self.cfg["use_webcam"] != on:
+            self.cfg["use_webcam"] = on
+            self.save_cfg()
+        self.tick()
+
+    def save_cfg(self):
+        core.save_config({k: v for k, v in self.cfg.items() if v != core.DEFAULTS.get(k)})
+
     def toggle_why(self):
         """Jev's answer takes the images' place, so the card never needs more height."""
         on = not self.meters.isVisible()
@@ -864,17 +950,17 @@ class MainWindow(QMainWindow):
         if v["api_key"] and v["api_key"] != self.tracker.api_key:
             core.save_api_key(v["api_key"])
             self.tracker.api_key = v["api_key"]
+            self.tracker.status["error"] = None
         try:
             if v["autostart"] != autostart_enabled():
                 set_autostart(v["autostart"])
         except OSError as e:
             QMessageBox.warning(self, "Study Tracker", f"Couldn't change the startup setting: {e}")
-        for k in ("use_webcam", "webcam_index", "study_subjects", "idle_phone_seconds",
+        for k in ("webcam_index", "study_subjects", "idle_phone_seconds",
                   "always_study_apps", "always_distracting_apps"):
             self.cfg[k] = v[k]  # the tracker reads this same dict every tick
-        saved = {k: self.cfg[k] for k in self.cfg if self.cfg[k] != core.DEFAULTS.get(k)}
-        core.save_config(saved)
-        self.tick()
+        self.save_cfg()
+        self.set_webcam(v["use_webcam"])
 
     def show_window(self):
         self.show()
@@ -969,16 +1055,17 @@ class MainWindow(QMainWindow):
         self.act_pause.setText("Resume tracking" if self.tracker.paused else "Pause tracking")
 
         if state == "nokey":
-            self.where.setText("Open Settings and paste your Jev API key to start tracking.")
+            self.set_where("Paste your Jev API key to start tracking.")
         elif last and state in LABELS:
             if last["idle_phone_secs"] and state == "phone":
-                self.where.setText(f"No keyboard or mouse for {fmt_dur(last['idle_phone_secs'])} at the desk, counted as phone")
+                self.set_where(f"No keyboard or mouse for {fmt_dur(last['idle_phone_secs'])} at the desk, counted as phone")
             else:
-                self.where.setText(f"{app_name(last['app'])} · {last['title']}")
+                self.set_where(f"{app_name(last['app'])} · {last['title']}")
         else:
-            self.where.setText("")
+            self.set_where("")
         self.where.setToolTip(last["title"] if last else "")
         self.err.setText(st["error"] or "")
+        self.key_btn.setVisible(state == "nokey" or "API key" in (st["error"] or ""))
         self.img_cam.setVisible(bool(self.cfg["use_webcam"]))
 
         check = st["last_check"]
@@ -1002,6 +1089,15 @@ class MainWindow(QMainWindow):
         if self._tray_state != (state, is_dark()):
             self._tray_state = (state, is_dark())
             self.tray.setIcon(dot_icon(color))
+
+    def set_where(self, text):
+        self.where_text = text
+        self.where.setText(self.where.fontMetrics().elidedText(text, Qt.ElideRight, max(40, self.where.width())))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if hasattr(self, "where_text"):
+            QTimer.singleShot(0, lambda: self.set_where(self.where_text))
 
     def update_meters(self, check):
         if not check:
