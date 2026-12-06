@@ -1,115 +1,128 @@
-# Study Tracker
+<h1 align="center">Study Tracker</h1>
 
-A local study-time tracker for Windows. It watches your screen and (optionally) your webcam, asks a vision model whether you're actually studying, and shows the result on a dashboard:
+<p align="center">
+  <b>Find out how much you <i>actually</i> studied today.</b><br>
+  A local Windows app that watches your screen and (optionally) your webcam,<br>
+  asks a vision model what you're doing, and turns it into an honest dashboard.
+</p>
 
-- **How long you've studied today**, against a daily goal
-- **Time distracted on screen**, and which apps or sites took it
-- **Time on your phone** and how many times you picked it up
-- **How often you left the desk** or **looked away for minutes at a time**
-- A timeline of your day and a 7-day trend
-- A live view of the last screenshot and webcam frame, with the model's verdict
+<p align="center">
+  <img alt="Windows" src="https://img.shields.io/badge/platform-Windows-0078D4">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-3776AB">
+  <img alt="Runs locally" src="https://img.shields.io/badge/dashboard-localhost%20only-2a78d6">
+  <img alt="About $0.17/hour" src="https://img.shields.io/badge/cost-~%240.17%2Fhour-1baf7a">
+</p>
 
-The browser tab title shows a live status dot and today's study time (`🟢 2:14`), so you can glance at it from any tab.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png">
+  <img alt="Study Tracker dashboard showing 3h 20m studied today, a breakdown of the day, a timeline, top distractions, a 7-day trend and a live view" src="docs/dashboard-light.png">
+</picture>
+<p align="center"><sub>Dashboard with demo data</sub></p>
 
-Classification is done by [Jev](https://typesafe.ai) (TypeSafe AI) through its image input.
+## What it tracks
 
-## How it works
+| | Label | Counted when |
+|---|---|---|
+| 🟦 | **Studying** | Study material is on screen and you're paying attention |
+| 🟧 | **Distracted** | Social media, videos, games and other off-task apps or sites are on screen |
+| 🟩 | **On phone** | The webcam sees you using your phone, *or* you're at the desk but haven't touched the keyboard or mouse for 4 minutes |
+| 🟨 | **Away from desk** | Nobody is in front of the webcam (or, without a webcam, no input for 4 minutes) |
+| 🟪 | **Looking away** | You're at the desk but turned away, talking, or resting your head |
+| ⬜ | **Other / idle** | Desktop, file explorer, settings and similar |
 
-```
-every 5 s ──► tiny 96×54 grayscale thumbnail of screen + webcam (no network)
-               │
-               ├─ nothing changed?  ──► reuse the last answer (free)
-               │
-               └─ window switched / mouse moved / screen changed /
-                  head moved / 90 s heartbeat
-                     │
-                     ▼
-               800 px screenshot + 400 px webcam frame + window/tab name
-                     │
-                     ▼
-               Jev: screen = studying | distracted | neutral
-                    webcam = attentive | phone | looking away | away
-                     │
-                     ▼
-               one label per 5 s sample ──► SQLite (data.db) ──► dashboard
-```
+On top of the totals, the dashboard counts **phone pickups**, **times you left the desk** and **times you looked away for a minute or more**. It also shows which apps distracted you most and a 7-day trend against your **daily goal**. Click the goal on the dashboard to change it; it defaults to 1 hour.
 
-The change detection is a few lines of OpenCV on tiny thumbnails, so it costs almost nothing. Jev is only called when something actually changed. While you read a static page it barely calls at all.
+The browser tab title doubles as a status bar: a coloured dot and today's study time, e.g. **`🟢 2:14`**. You can keep the dashboard open in a background tab and glance at it.
 
-Labels are combined in priority order: away from desk › on phone › distracted on screen › looking away › studying › other.
+## Quick start
 
-**Idle at the desk counts as phone.** If the webcam sees you at the desk but there's been no keyboard or mouse input for 4 minutes (`idle_phone_seconds`), the tracker assumes you're on your phone. It relabels that whole idle stretch, not just the time after the 4-minute mark. Time already labelled "distracted on screen" (e.g. watching a video) or "away" is left alone. Apps in `always_study_apps` are exempt, so list a lecture-video player or e-reader there if you study without touching the computer.
-
-## Privacy
-
-- Images go to the Jev API **only** when something changes. They are **never written to disk**. The last pair is held in memory so the dashboard's live view can show it, and is dropped when you pause.
-- Everything else (labels, app names, window titles) stays in a local `data.db`.
-- The dashboard is served only on `127.0.0.1`.
-- Pause any time from the dashboard. Pausing also releases the webcam.
-
-## Setup
-
-Requires **Windows** (it reads the focused window via the Win32 API) and **Python 3.10+**.
+You need **Windows**, **Python 3.10+** and a [Jev](https://typesafe.ai) API key from TypeSafe AI.
 
 ```bash
-git clone <this repo>
+git clone https://github.com/Lazuli05/studytracker.git
 cd studytracker
 pip install -r requirements.txt
 ```
 
-Add your Jev API key. Either create `apikey.txt` next to `tracker.py` containing just the key (it's gitignored; see `apikey.example.txt`), or set the `JEV_API_KEY` environment variable.
+Put your API key in a file called `apikey.txt` next to `tracker.py` (see `apikey.example.txt`). You can also set the `JEV_API_KEY` environment variable instead.
 
-Then double-click `start.bat`, or run:
+Then double-click **`start.bat`**, or run:
 
 ```bash
 python tracker.py
 ```
 
-The dashboard opens at <http://127.0.0.1:8765>. Leave the console window open while you study.
+The dashboard opens at <http://127.0.0.1:8765>. Keep the console window open while you study, and use **Pause** on the dashboard when you take a break.
 
-Options: `--no-browser` (don't open the dashboard), `--port 8799` (use another port).
+Command-line options: `--no-browser` (don't open the dashboard), `--port 8799` (use another port).
 
-The daily study goal defaults to **1 hour**. Click the goal line under your study time on the dashboard to change it. It's saved in your local `data.db`.
+## How it works
 
-## Configuration
+```mermaid
+flowchart TD
+    A["Every 5 s: tiny 96×54 grayscale thumbnails<br/>of the screen and webcam (local, free)"] --> B{"Anything changed?<br/>window, mouse, screen, head,<br/>or 90 s heartbeat"}
+    B -- no --> C["Reuse the last answer"]
+    B -- yes --> D["Send an 800 px screenshot, a 400 px webcam frame<br/>and the window / browser tab name to Jev"]
+    D --> E["Screen: studying · distracted · neutral<br/>Webcam: attentive · phone · looking away · away"]
+    C --> F["One label per 5 s sample"]
+    E --> F
+    F --> G[("data.db (SQLite)")]
+    G --> H["Dashboard on 127.0.0.1"]
+```
 
-Everything lives in `config.json`:
+- **Change detection keeps it cheap.** Comparing two tiny thumbnails costs almost nothing, so Jev is only called when something actually changed. While you read a static page it barely calls at all.
+- **Answers are combined by priority:** away › on phone › distracted › looking away › studying › other.
+- **Idle at the desk counts as phone.** If the webcam sees you but there's been no keyboard or mouse input for 4 minutes, the whole idle stretch is relabelled as phone time. Time already marked distracted or away keeps its label. Apps in `always_study_apps` are exempt, so add your lecture-video player or e-reader there if you study hands-off.
 
-| Setting | Default | What it does |
-|---|---|---|
-| `study_subjects` | coursework… | Told to Jev so it knows what counts as studying for you |
-| `always_study_apps` / `always_distracting_apps` | `[]` | Override by process name, e.g. `["Anki.exe"]`, `["Discord.exe"]` |
-| `use_webcam` | `true` | Turn off to track the screen only. "Away" then means no keyboard or mouse input for `input_idle_away_seconds` |
-| `idle_phone_seconds` | `240` | At the desk with no input this long → counted as phone (whole stretch) |
-| `tick_seconds` | `5` | How often to sample |
-| `heartbeat_seconds` | `90` | Re-check even if nothing changed |
-| `screen_change_fraction` / `webcam_change_fraction` | `0.004` / `0.02` | How much of the thumbnail must change to trigger a check |
-| `mouse_move_pixels` | `40` | Mouse movement that triggers a check |
-| `screen_image_max_side` / `webcam_image_max_side` | `800` / `400` | Image size sent to Jev. Jev rejects images with a side under ~300 px |
-| `left_desk_min_seconds` / `looked_away_min_seconds` / `phone_min_seconds` | `30` / `60` / `10` | How long an episode must last to be counted |
+## Privacy
+
+- Images go to the Jev API **only when something changes**, and are **never written to disk**. The last pair is kept in memory for the dashboard's live view and dropped when you pause.
+- Everything else (labels, app names, window titles) stays on your machine in `data.db`.
+- The dashboard is served only on `127.0.0.1` and loads nothing from the internet.
+- Pausing also releases the webcam. The webcam is optional (`"use_webcam": false`).
 
 ## Cost
 
-Jev bills images as input tokens (about $0.042 per million). One check is about **5.5k tokens** with the webcam and 3.7k without, so roughly **$0.0002 per check**. If something changes every 5 seconds the whole time, that's about $0.17 per hour. Real use is lower because unchanged samples are free. The dashboard footer shows the estimated spend for the day.
+Jev bills images as input tokens at about **$0.042 per million**. One check is about 5.5k tokens with the webcam and 3.7k without, so roughly **$0.0002 per check**. If something changed every 5 seconds the whole time, that's about **$0.17 per hour**; real use is lower because unchanged samples are free. The dashboard footer shows the day's estimated spend.
 
 Two things keep it cheap:
 
-1. Each image is referenced only inside the one question that needs it. Jev bills an image again for every question (and for the shared `state`) that mentions it. Splitting the webcam into three yes/no questions cost almost 2× as much.
-2. Images are downscaled before sending. Window and tab titles are sent as text, which is much cheaper than relying on the screenshot alone.
+1. **Each image is referenced only inside the one question that needs it.** Jev bills an image again for every question (and the shared `state`) that mentions it. Asking about the webcam as three yes/no questions cost almost twice as much as one multiple-choice question.
+2. **Images are small, and text does the heavy lifting.** The focused app and browser tab name are sent as text, so the screenshot only needs to be 800 px wide.
 
-## Notes and limitations
+## Configuration
 
-- Jev's image input is marked experimental by TypeSafe and needs the `TypeSafe-Danger-Zone-Images: true` header.
-- Webcam frames that are completely black (lens covered, camera in use by another app, lights off) are treated as "no webcam".
-- Only the monitor your mouse is on is captured.
-- Sleep or lock gaps aren't counted as time.
+All settings live in `config.json`:
 
-## Files
+| Setting | Default | What it does |
+|---|---|---|
+| `study_subjects` | coursework… | Tells Jev what counts as studying for you |
+| `always_study_apps` / `always_distracting_apps` | `[]` | Force a label by process name, e.g. `["Anki.exe"]`, `["Discord.exe"]` |
+| `use_webcam` | `true` | Set to `false` to track the screen only |
+| `idle_phone_seconds` | `240` | At the desk with no input for this long → counted as phone |
+| `input_idle_away_seconds` | `240` | Without a webcam: no input for this long → counted as away |
+| `tick_seconds` | `5` | How often to sample |
+| `heartbeat_seconds` | `90` | Re-check even if nothing changed |
+| `screen_change_fraction` / `webcam_change_fraction` | `0.004` / `0.02` | How much of a thumbnail must change to trigger a check |
+| `mouse_move_pixels` | `40` | Mouse movement that triggers a check |
+| `screen_image_max_side` / `webcam_image_max_side` | `800` / `400` | Image size sent to Jev (Jev rejects images under about 300 px on a side) |
+| `left_desk_min_seconds` / `looked_away_min_seconds` / `phone_min_seconds` | `30` / `60` / `10` | How long an episode must last to be counted |
 
-| File | |
+## Limitations
+
+- **Windows only.** It reads the focused window through the Win32 API.
+- **One monitor.** Only the monitor your mouse is on is captured.
+- **Experimental image input.** Jev's image input is marked experimental by TypeSafe and needs the `TypeSafe-Danger-Zone-Images: true` header.
+- **Webcam failures.** A completely black webcam frame (lens covered, camera in use by another app, lights off) is treated as "no webcam".
+- **No credit for sleep.** Time while the PC is asleep or locked isn't counted.
+
+## Project layout
+
+| File | What it is |
 |---|---|
-| `tracker.py` | Capture loop, change detection, Jev calls, SQLite storage, dashboard server |
-| `dashboard.html` | The dashboard (plain HTML/JS, no build step, no external requests) |
+| `tracker.py` | Capture loop, change detection, Jev calls, SQLite storage and the dashboard server |
+| `dashboard.html` | The dashboard: plain HTML and JS, no build step |
 | `config.json` | Settings |
-| `apikey.txt` | Your key. **Gitignored, never commit it** |
+| `start.bat` | Double-click launcher |
+| `apikey.txt` | Your API key. Gitignored, never commit it |
 | `data.db` | Your tracking history. Gitignored |
