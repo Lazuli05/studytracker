@@ -60,16 +60,18 @@ Command-line options: `--no-browser` (don't open the dashboard), `--port 8799` (
 
 ```mermaid
 flowchart TD
-    A["Every 5 s: tiny 96×54 grayscale thumbnails<br/>of the screen and webcam (local, free)"] --> B{"Anything changed?<br/>window, mouse, screen, head,<br/>or 90 s heartbeat"}
-    B -- no --> C["Reuse the last answer"]
-    B -- yes --> D["Send an 800 px screenshot, a 400 px webcam frame<br/>and the window / browser tab name to Jev"]
-    D --> E["Screen: studying · distracted · neutral<br/>Webcam: attentive · phone · looking away · away"]
-    C --> F["One label per 5 s sample"]
-    E --> F
-    F --> G[("data.db (SQLite)")]
-    G --> H["Dashboard on 127.0.0.1"]
+    A[Sample every 5 s] --> B{Changed?}
+    B -- no --> C[Reuse last answer]
+    B -- yes --> D[Ask Jev]
+    C --> E[Label the sample]
+    D --> E
+    E --> F[(data.db)]
+    F --> G[Dashboard]
 ```
 
+- **Sample:** every 5 seconds the tracker takes tiny 96×54 grayscale thumbnails of the screen and webcam. This happens locally and costs nothing.
+- **Changed?** A check is triggered by a window switch, mouse movement, a change on screen, head movement, or a 90-second heartbeat.
+- **Ask Jev:** sends an 800 px screenshot, a 400 px webcam frame and the focused window / browser tab name. Jev answers *studying · distracted · neutral* for the screen and *attentive · phone · looking away · away* for the webcam.
 - **Change detection keeps it cheap.** Comparing two tiny thumbnails costs almost nothing, so Jev is only called when something actually changed. While you read a static page it barely calls at all.
 - **Answers are combined by priority:** away › on phone › distracted › looking away › studying › other.
 - **Idle at the desk counts as phone.** If the webcam sees you but there's been no keyboard or mouse input for 4 minutes, the whole idle stretch is relabelled as phone time. Time already marked distracted or away keeps its label. Apps in `always_study_apps` are exempt, so add your lecture-video player or e-reader there if you study hands-off.
