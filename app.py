@@ -6,93 +6,214 @@ import tempfile
 import time
 import winreg
 from datetime import date, datetime, timedelta
+from functools import lru_cache
+from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal, QUrl
-from PySide6.QtGui import (QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter,
-                           QPainterPath, QPen, QPixmap)
-from PySide6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-                               QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu,
-                               QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox,
-                               QSystemTrayIcon, QToolTip, QVBoxLayout, QWidget)
+from PySide6.QtCore import QByteArray, QPointF, QRectF, QSize, Qt, QTimer, Signal, QUrl
+from PySide6.QtGui import (QAction, QColor, QConicalGradient, QDesktopServices, QFont, QFontDatabase, QIcon,
+                           QLinearGradient, QPainter, QPainterPath, QPalette, QPen, QPixmap, QRadialGradient)
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+                               QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
+                               QPlainTextEdit, QProxyStyle, QPushButton, QSizePolicy, QSpinBox, QSystemTrayIcon,
+                               QToolTip, QVBoxLayout, QWidget)
 
 import core
 from core import LABELS, NAMES
 
+ASSETS = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "assets"
+
 # ---------------------------------------------------------------- theme
-# Categorical slots in a fixed, colour-blind-checked order; each mode has its own steps.
-LIGHT = dict(bg="#f5f5f3", surface="#ffffff", border="#e6e5e1", track="#efeeea", text="#111110",
-             text2="#55544f", muted="#8b8a84", good="#1a7f37", err="#c0362c",
-             studying="#2a78d6", distracted="#eb6834", phone="#1baf7a", away="#eda100",
-             looking_away="#e87ba4", other="#c4c3bd")
-DARK = dict(bg="#111110", surface="#1a1a19", border="#2a2a28", track="#262624", text="#f0efec",
-            text2="#c3c2b7", muted="#8d8c85", good="#3fb950", err="#e66767",
-            studying="#3987e5", distracted="#d95926", phone="#199e70", away="#c98500",
-            looking_away="#d55181", other="#55544f")
-T = dict(LIGHT)
+# Y2K liquid metal, borrowed from the MuQ DJ player: gunmetal body, chrome capsules, aqua glow.
+T = dict(bg_top="#161b22", bg_bottom="#06080b", panel="#12161c", edge="#2c3440", edge_light="#5d6877",
+         text="#e3eaf2", text2="#b4bfcc", muted="#8492a3", faint="#566273", track="#05070a",
+         aqua="#4fd8ff", aqua_deep="#0a86c0", iris_a="#8a5cff", iris_b="#3fe0ff", err="#ff6b6b",
+         studying="#4fd8ff", distracted="#ff8a4c", phone="#a77bff", away="#f2b33d",
+         looking_away="#ff6fae", other="#5d6877")
 DOTS = {"studying": "🟢", "distracted": "🔴", "phone": "🔴", "away": "🟠", "looking_away": "🟠",
         "other": "🟠", "paused": "⏸️"}
+DISPLAY = "Michroma"
+BODY = "Exo 2"
+
+GLOSS = "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {}, stop:0.48 {}, stop:0.52 {}, stop:1 {})"
+CHROME = GLOSS.format("#4a5563", "#2a313b", "#1c222a", "#262d37")
+CHROME_HOVER = GLOSS.format("#5a6676", "#333b47", "#222932", "#2e3642")
+AQUA_GLOSS = GLOSS.format("#a6f0ff", "#33bdf0", "#0a86c0", "#29b8ee")
+AQUA_HOVER = GLOSS.format("#c2f6ff", "#4fcaf5", "#1395d0", "#3cc4f3")
+ROUND = "qradialgradient(cx:0.5, cy:0.2, radius:0.9, fx:0.5, fy:0.15, stop:0 #66727f, stop:0.5 #2c343e, stop:1 #161b22)"
+ROUND_HOVER = "qradialgradient(cx:0.5, cy:0.2, radius:0.9, fx:0.5, fy:0.15, stop:0 #7a8795, stop:0.5 #343d48, stop:1 #1a2028)"
 
 STYLE = """
-QWidget { color: %(text)s; font-family: "Segoe UI Variable Text", "Segoe UI"; font-size: 10pt; }
-QMainWindow, QDialog, #root { background: %(bg)s; }
-#card { background: %(surface)s; border: 1px solid %(border)s; border-radius: 12px; }
-#card QLabel { background: transparent; }
-#cardTitle { color: %(text2)s; font-weight: 600; font-size: 9.5pt; }
-#brand { font-size: 12pt; font-weight: 650; }
-#eyebrow { color: %(text2)s; font-weight: 600; }
-#big { font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 30pt; font-weight: 650; }
-#kpiValue { font-family: "Segoe UI Variable Display", "Segoe UI"; font-size: 17pt; font-weight: 650; }
-#sub, #foot { color: %(muted)s; font-size: 9pt; }
-#err { color: %(err)s; font-size: 9pt; }
-#verdict { font-size: 13pt; font-weight: 650; }
-QPushButton { background: %(surface)s; border: 1px solid %(border)s; border-radius: 8px; padding: 5px 12px; }
-QPushButton:hover { border-color: %(muted)s; }
-QPushButton:disabled { color: %(muted)s; }
-QPushButton#nav { border: none; background: transparent; font-size: 15pt; padding: 0 8px 2px 8px; color: %(text2)s; }
-QPushButton#nav:disabled { color: %(border)s; }
-QPushButton#link { border: none; background: transparent; padding: 0; color: %(muted)s; font-size: 9pt; text-align: left; }
-QPushButton#link:hover { color: %(text)s; }
-QPushButton#primary { background: %(studying)s; border-color: %(studying)s; color: white; }
-#pill, #datenav { background: %(surface)s; border: 1px solid %(border)s; border-radius: 15px; }
-#datenav { border-radius: 8px; }
-#dayLabel { font-weight: 600; min-width: 110px; }
-QLineEdit, QPlainTextEdit, QSpinBox, QComboBox { background: %(surface)s; border: 1px solid %(border)s;
-    border-radius: 6px; padding: 4px 6px; selection-background-color: %(studying)s; }
-QCheckBox::indicator { width: 14px; height: 14px; border: 1.5px solid %(muted)s; border-radius: 4px; background: %(surface)s; }
-QCheckBox::indicator:checked { background: %(studying)s; border-color: %(studying)s; image: url(%(check)s); }
-QToolTip { background: %(surface)s; color: %(text)s; border: 1px solid %(border)s; padding: 6px; }
-QMenu { background: %(surface)s; border: 1px solid %(border)s; padding: 4px; }
-QMenu::item { padding: 6px 18px; border-radius: 4px; }
-QMenu::item:selected { background: %(track)s; }
+* { outline: none; }
+QWidget { color: %(text)s; background: transparent; font-family: "Exo 2", "Segoe UI"; font-size: 10pt;
+    selection-background-color: %(aqua_deep)s; selection-color: white; }
+#Root { background: qlineargradient(x1:0, y1:0, x2:0.3, y2:1, stop:0 %(bg_top)s, stop:1 %(bg_bottom)s); }
+QDialog { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1c232c, stop:1 #0b0e12); }
+QToolTip { background: #1b2129; color: %(text)s; border: 1px solid %(edge_light)s; padding: 6px 9px; border-radius: 8px; }
+
+#Brand { font-family: "Michroma"; font-size: 13px; }
+#Section { color: %(aqua)s; font-family: "Michroma"; font-size: 8px; }
+#Crumb { color: %(text)s; font-family: "Michroma"; font-size: 10px; min-width: 150px; }
+#Verdict { font-family: "Michroma"; font-size: 24px; }
+#Where { color: %(aqua)s; font-size: 15px; font-weight: 600; }
+#StatValue { font-family: "Michroma"; font-size: 19px; }
+#StatLabel { color: %(muted)s; font-family: "Michroma"; font-size: 8px; }
+#Legend { color: %(muted)s; font-family: "Michroma"; font-size: 8px; }
+#Sub { color: %(muted)s; }
+#Faint { color: %(faint)s; font-size: 9pt; }
+#Err { color: %(err)s; }
+
+#Console { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(70,80,96,120), stop:0.5 rgba(24,29,37,170),
+    stop:1 rgba(12,15,19,210)); border: 1px solid rgba(255,255,255,26); border-top-color: rgba(255,255,255,80);
+    border-radius: 36px; }
+
+QPushButton { background: %(chrome)s; border: 1px solid #3a4350; border-top-color: #7a8696; border-radius: 15px;
+    padding: 6px 16px; min-height: 18px; color: %(text)s; }
+QPushButton:hover { background: %(chrome_hover)s; }
+QPushButton:pressed { background: #1a1f26; }
+QPushButton:disabled { color: %(faint)s; }
+QPushButton#Pill { font-family: "Michroma"; font-size: 9px; padding: 8px 16px; }
+QPushButton#Pill:checked, QPushButton#PillAqua { background: %(aqua_gloss)s; color: #03202c;
+    border-color: #8fe9ff; border-top-color: #e6fbff; }
+QPushButton#Pill:checked:hover, QPushButton#PillAqua:hover { background: %(aqua_hover)s; }
+QPushButton#PillAqua { font-family: "Michroma"; font-size: 9px; padding: 8px 18px; }
+QPushButton#Round { background: %(round)s; border: 1px solid #12161b; border-top-color: #8a96a6;
+    border-radius: 28px; min-width: 56px; max-width: 56px; min-height: 56px; max-height: 56px; padding: 0; }
+QPushButton#Round:hover { background: %(round_hover)s; }
+QPushButton#RoundSmall { background: %(round)s; border: 1px solid #12161b; border-top-color: #8a96a6;
+    border-radius: 19px; min-width: 38px; max-width: 38px; min-height: 38px; max-height: 38px; padding: 0; }
+QPushButton#RoundSmall:hover { background: %(round_hover)s; }
+QPushButton#Nav { background: transparent; border: none; color: %(muted)s; font-size: 17pt; padding: 0 10px 3px 10px; }
+QPushButton#Nav:hover { color: %(aqua)s; }
+QPushButton#Nav:disabled { color: %(edge)s; }
+QPushButton#Link { background: transparent; border: none; padding: 0; min-height: 0; color: %(muted)s;
+    font-size: 9pt; text-align: left; }
+QPushButton#Link:hover { color: %(aqua)s; }
+
+QLineEdit, QPlainTextEdit, QSpinBox, QComboBox { background: #07090c; border: 1px solid %(edge)s;
+    border-bottom-color: #3d4756; border-radius: 12px; padding: 6px 12px; color: %(text)s; }
+QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus { border-color: %(aqua)s; }
+QSpinBox::up-button, QSpinBox::down-button { width: 0; border: none; }
+QComboBox::drop-down { border: none; width: 18px; }
+QComboBox QAbstractItemView { background: #12161c; border: 1px solid %(edge_light)s; selection-background-color: %(aqua_deep)s; }
+QCheckBox { spacing: 8px; }
+QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #3a4350; border-top-color: #7a8696;
+    border-radius: 6px; background: %(chrome)s; }
+QCheckBox::indicator:checked { background: %(aqua_gloss)s; border-color: #8fe9ff; image: url(%(check)s); }
+
+QMenu { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #232a34, stop:1 #14181e);
+    border: 1px solid %(edge_light)s; border-top-color: #7a8696; border-radius: 14px; padding: 7px; }
+QMenu::item { padding: 7px 28px 7px 12px; border-radius: 10px; background: transparent; }
+QMenu::item:selected { background: %(aqua_gloss)s; color: #03202c; }
+QMenu::indicator { width: 14px; height: 14px; left: 6px; }
+QMenu::separator { height: 1px; background: %(edge)s; margin: 5px 8px; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 3px; }
+QScrollBar::handle:vertical { background: #3a434f; border-radius: 4px; min-height: 30px; }
+QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: none; border: none; height: 0; }
 """
 
+ICONS = {
+    "play": '<path d="M8.2 5.6v12.8c0 .9 1 1.4 1.7.9l9.4-6.4c.6-.4.6-1.4 0-1.8L9.9 4.7c-.7-.5-1.7 0-1.7.9z" fill="currentColor"/>',
+    "pause": '<rect x="6.6" y="5.2" width="3.4" height="13.6" rx="1.7" fill="currentColor"/>'
+             '<rect x="14" y="5.2" width="3.4" height="13.6" rx="1.7" fill="currentColor"/>',
+    "cam": '<rect x="3.5" y="6.5" width="12.5" height="11" rx="3"/><path d="m16 10.5 4.5-2.6v8.2L16 13.5"/>',
+    "tune": '<path d="M4.5 7.5h8.3M17.2 7.5h2.3M4.5 16.5h2.3M11.2 16.5h8.3"/><circle cx="15" cy="7.5" r="2.2"/>'
+            '<circle cx="9" cy="16.5" r="2.2"/>',
+}
 
-def is_dark():
-    return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+
+def load_fonts():
+    for f in (ASSETS / "fonts").glob("*.ttf"):
+        QFontDatabase.addApplicationFont(str(f))
+
+
+def display_font(px, spacing=1.0):
+    f = QFont()
+    f.setFamilies([DISPLAY, "Bahnschrift", "Segoe UI"])
+    f.setPixelSize(px)
+    f.setLetterSpacing(QFont.AbsoluteSpacing, spacing)
+    f.setCapitalization(QFont.AllUppercase)
+    return f
+
+
+def body_font(px, weight=QFont.Normal):
+    f = QFont()
+    f.setFamilies([BODY, "Segoe UI"])
+    f.setPixelSize(px)
+    f.setWeight(weight)
+    return f
+
+
+@lru_cache(maxsize=64)
+def icon_pixmap(name, color, size=20, ratio=2.0):
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" '
+           f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{ICONS[name]}</svg>'
+           ).replace("currentColor", color)
+    pm = QPixmap(round(size * ratio), round(size * ratio))
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+    QSvgRenderer(QByteArray(svg.encode())).render(p)
+    p.end()
+    pm.setDevicePixelRatio(ratio)
+    return pm
+
+
+def icon(name, color=None, checked=None, size=20):
+    ic = QIcon()
+    ic.addPixmap(icon_pixmap(name, color or T["text"], size), QIcon.Normal, QIcon.Off)
+    ic.addPixmap(icon_pixmap(name, checked or color or T["text"], size), QIcon.Normal, QIcon.On)
+    return ic
 
 
 def check_mark_path():
-    path = os.path.join(tempfile.gettempdir(), "studytracker-check.png")
+    path = os.path.join(tempfile.gettempdir(), "studytracker-check-y2k.png")
     if not os.path.exists(path):
-        pm = QPixmap(28, 28)
+        pm = QPixmap(32, 32)
         pm.fill(Qt.transparent)
         p = QPainter(pm)
         p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(QPen(QColor("white"), 3.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-        p.drawPolyline([QPointF(7, 14.5), QPointF(12, 19.5), QPointF(21, 9)])
+        p.setPen(QPen(QColor("#03202c"), 3.6, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        p.drawPolyline([QPointF(8.5, 16.5), QPointF(13.5, 21.5), QPointF(23.5, 10.5)])
         p.end()
         pm.save(path)
     return path.replace("\\", "/")
 
 
+class Y2KStyle(QProxyStyle):
+    """Fusion, plus frameless translucent popups so menus get real rounded corners."""
+
+    def __init__(self):
+        super().__init__("Fusion")
+
+    def polish(self, target):
+        if isinstance(target, QMenu) and not target.testAttribute(Qt.WA_TranslucentBackground):
+            target.setWindowFlags(target.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+            target.setAttribute(Qt.WA_TranslucentBackground)
+        return super().polish(target)
+
+
 def apply_theme(app):
-    T.clear()
-    T.update(DARK if is_dark() else LIGHT)
-    app.setStyleSheet(STYLE % dict(T, check=check_mark_path()))
+    load_fonts()
+    app.setStyle(Y2KStyle())
+    pal = QPalette()
+    for role, c in [(QPalette.Window, T["panel"]), (QPalette.WindowText, T["text"]), (QPalette.Base, "#07090c"),
+                    (QPalette.AlternateBase, "#0d1116"), (QPalette.Text, T["text"]), (QPalette.Button, "#1c222a"),
+                    (QPalette.ButtonText, T["text"]), (QPalette.Highlight, T["aqua_deep"]),
+                    (QPalette.HighlightedText, "#ffffff"), (QPalette.Link, T["aqua"]),
+                    (QPalette.ToolTipBase, "#1b2129"), (QPalette.ToolTipText, T["text"]),
+                    (QPalette.PlaceholderText, T["faint"])]:
+        pal.setColor(role, QColor(c))
+    app.setPalette(pal)
+    app.setFont(body_font(13))
+    app.setStyleSheet(STYLE % dict(T, chrome=CHROME, chrome_hover=CHROME_HOVER, aqua_gloss=AQUA_GLOSS,
+                                   aqua_hover=AQUA_HOVER, round=ROUND, round_hover=ROUND_HOVER,
+                                   check=check_mark_path()))
 
 
+# ---------------------------------------------------------------- formatting
 def fmt_dur(s):
-    s = int(round(s or 0))
+    s = int(s)
     h, m = divmod(s // 60, 60)
     return f"{h}h {m:02d}m" if h else f"{m}m" if m else f"{s}s" if s else "0m"
 
@@ -106,26 +227,17 @@ def app_name(exe):
     return n[:1].upper() + n[1:]
 
 
-def swatch(label, size=10):
-    return f'<span style="color:{T[label]}; font-size:{size}pt">■</span>'
+def dot(label_or_color, size=9):
+    c = T.get(label_or_color, label_or_color)
+    return f'<span style="color:{c}; font-size:{size}pt; font-family:Segoe UI">●</span>'
+
+
+def num(text):
+    return f"<span style='color:{T['text']}; font-family:\"Exo 2\"; font-size:9pt; font-weight:600'>{text}</span>"
 
 
 def tip_row(label, value):
-    return f"{swatch(label)}&nbsp; {NAMES[label]} &nbsp;&nbsp;<b>{value}</b>"
-
-
-# ---------------------------------------------------------------- small building blocks
-class Card(QFrame):
-    def __init__(self, title=None):
-        super().__init__()
-        self.setObjectName("card")
-        self.body = QVBoxLayout(self)
-        self.body.setContentsMargins(18, 16, 18, 16)
-        self.body.setSpacing(10)
-        if title:
-            t = QLabel(title)
-            t.setObjectName("cardTitle")
-            self.body.addWidget(t)
+    return f"{dot(label)}&nbsp; {NAMES[label]} &nbsp;&nbsp;<b>{value}</b>"
 
 
 def label(text="", name=None, wrap=False):
@@ -137,14 +249,26 @@ def label(text="", name=None, wrap=False):
     return w
 
 
+def section(text):
+    return label(text.upper(), "Section")
+
+
+def rounded(rect, r):
+    path = QPainterPath()
+    path.addRoundedRect(rect, r, r)
+    return path
+
+
+# ---------------------------------------------------------------- painted widgets
 class Painted(QWidget):
     """Base for custom-drawn charts: hover tooltips over hit rectangles."""
 
-    def __init__(self, height):
+    def __init__(self, height=None):
         super().__init__()
-        self.setFixedHeight(height)
+        if height:
+            self.setFixedHeight(height)
         self.setMouseTracking(True)
-        self.hits = []  # (QRectF, tooltip html)
+        self.hits = []
 
     def mouseMoveEvent(self, e):
         pos = e.position()
@@ -156,72 +280,88 @@ class Painted(QWidget):
 
     def painter(self):
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
         return p
 
 
-def clip_round(p, rect, r):
-    path = QPainterPath()
-    path.addRoundedRect(rect, r, r)
-    p.setClipPath(path)
+class Dial(QWidget):
+    """Today's study time inside a glass disc, ringed by progress toward the daily goal."""
+    clicked = Signal()
 
-
-class SplitBar(Painted):
     def __init__(self):
-        super().__init__(28)
-        self.totals = {}
+        super().__init__()
+        self.setMinimumSize(290, 290)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip("Click to change your daily goal")
+        self.studied, self.goal, self.focus, self.caption = 0, 3600, None, "STUDIED TODAY"
 
-    def set_data(self, totals):
-        self.totals = totals
+    def set_data(self, studied, goal, focus, caption):
+        self.studied, self.goal, self.focus, self.caption = studied, goal, focus, caption
         self.update()
 
-    def paintEvent(self, e):
-        p = self.painter()
-        r = QRectF(self.rect())
-        clip_round(p, r, 6)
-        p.fillRect(r, QColor(T["track"]))
-        self.hits = []
-        total = sum(self.totals.values())
-        shown = [l for l in LABELS if self.totals.get(l, 0) > 0]
-        if not total:
-            return
-        avail = r.width() - 2 * (len(shown) - 1)
-        x = r.left()
-        for l in shown:
-            w = max(3.0, avail * self.totals[l] / total)
-            seg = QRectF(x, r.top(), w, r.height())
-            p.fillRect(seg, QColor(T[l]))
-            self.hits.append((seg, tip_row(l, f"{100 * self.totals[l] / total:.1f}%") +
-                              f"<br><span style='color:{T['muted']}'>{fmt_dur(self.totals[l])} of {fmt_dur(total)} tracked</span>"))
-            x += w + 2
-
-
-class GoalBar(Painted):
-    def __init__(self):
-        super().__init__(6)
-        self.frac = 0.0
-
-    def set_data(self, frac):
-        self.frac = max(0.0, min(1.0, frac))
-        self.update()
+    def mouseReleaseEvent(self, e):
+        if self.rect().contains(e.position().toPoint()):
+            self.clicked.emit()
 
     def paintEvent(self, e):
-        p = self.painter()
-        r = QRectF(self.rect())
-        clip_round(p, r, 3)
-        p.fillRect(r, QColor(T["track"]))
-        if self.frac > 0:
-            fill = QRectF(r.left(), r.top(), r.width() * self.frac, r.height())
-            path = QPainterPath()
-            path.addRoundedRect(fill, 3, 3)
-            p.fillPath(path, QColor(T["good"] if self.frac >= 1 else T["studying"]))
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
+        side = min(self.width(), self.height()) - 12
+        c = QPointF(self.width() / 2, self.height() / 2)
+        outer = QRectF(c.x() - side / 2, c.y() - side / 2, side, side)
+
+        disc = outer.adjusted(16, 16, -16, -16)
+        g = QLinearGradient(disc.topLeft(), disc.bottomRight())
+        g.setColorAt(0, QColor(58, 72, 86, 170))
+        g.setColorAt(0.55, QColor(22, 27, 34, 200))
+        g.setColorAt(1, QColor(14, 38, 48, 190))
+        p.setPen(QPen(QColor(255, 255, 255, 30), 1))
+        p.setBrush(g)
+        p.drawEllipse(disc)
+        p.setPen(QPen(QColor(255, 255, 255, 14), 1))
+        p.setBrush(Qt.NoBrush)
+        p.drawEllipse(disc.adjusted(26, 26, -26, -26))
+
+        ring = outer.adjusted(5, 5, -5, -5)
+        p.setPen(QPen(QColor(T["track"]), 10, Qt.SolidLine, Qt.RoundCap))
+        p.drawEllipse(ring)
+        p.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        p.drawEllipse(ring.adjusted(-5.5, -5.5, 5.5, 5.5))
+        frac = max(0.0, min(1.0, self.studied / self.goal)) if self.goal else 0
+        if frac > 0:
+            cg = QConicalGradient(c, 90)
+            cg.setColorAt(0.0, QColor(T["aqua"]))
+            cg.setColorAt(0.4, QColor(T["iris_a"]))
+            cg.setColorAt(0.7, QColor(T["iris_b"]))
+            cg.setColorAt(1.0, QColor(T["aqua"]))
+            glow = QColor(T["aqua"])
+            glow.setAlpha(45)
+            p.setPen(QPen(glow, 20, Qt.SolidLine, Qt.RoundCap))
+            p.drawArc(ring, 90 * 16, int(-frac * 360 * 16))
+            p.setPen(QPen(cg, 10, Qt.SolidLine, Qt.RoundCap))
+            p.drawArc(ring, 90 * 16, int(-frac * 360 * 16))
+
+        p.setFont(display_font(8, 2))
+        p.setPen(QColor(T["aqua"]))
+        p.drawText(QRectF(outer.left(), c.y() - 56, side, 16), Qt.AlignCenter, self.caption)
+        h, m = divmod(int(self.studied) // 60, 60)
+        p.setFont(display_font(40, 0))
+        p.setPen(QColor(T["text"]))
+        p.drawText(QRectF(outer.left(), c.y() - 36, side, 52), Qt.AlignCenter, f"{h}:{m:02d}")
+        p.setFont(display_font(8, 1.5))
+        p.setPen(QColor(T["muted"]))
+        goal_text = "GOAL REACHED" if frac >= 1 else f"OF {fmt_dur(self.goal)} GOAL  ✎"
+        p.drawText(QRectF(outer.left(), c.y() + 20, side, 16), Qt.AlignCenter, goal_text)
+        if self.focus is not None:
+            p.setFont(body_font(12))
+            p.setPen(QColor(T["faint"]))
+            p.drawText(QRectF(outer.left(), c.y() + 40, side, 18), Qt.AlignCenter, f"{self.focus}% focused")
 
 
 class Timeline(Painted):
     def __init__(self):
-        super().__init__(62)
-        self.segs = []
-        self.empty_text = ""
+        super().__init__(50)
+        self.segs, self.empty_text = [], ""
 
     def set_data(self, segs, empty_text):
         self.segs, self.empty_text = segs, empty_text
@@ -229,40 +369,46 @@ class Timeline(Painted):
 
     def paintEvent(self, e):
         p = self.painter()
-        bar = QRectF(0, 0, self.width(), 36)
-        p.save()
-        clip_round(p, bar, 6)
-        p.fillRect(bar, QColor(T["track"]))
+        bar = QRectF(0.5, 0.5, self.width() - 1, 24)
+        path = rounded(bar, 12)
+        p.fillPath(path, QColor(T["track"]))
         self.hits = []
-        p.setPen(QColor(T["muted"]))
-        f = p.font()
-        f.setPointSizeF(8)
-        p.setFont(f)
         if not self.segs:
-            p.restore()
-            p.setFont(f)
-            p.setPen(QColor(T["muted"]))
-            p.drawText(QRectF(0, 40, self.width(), 20), Qt.AlignLeft | Qt.AlignVCenter, self.empty_text)
+            p.setPen(QPen(QColor("#2a323d"), 1))
+            p.drawPath(path)
+            p.setFont(display_font(8))
+            p.setPen(QColor(T["faint"]))
+            p.drawText(bar, Qt.AlignCenter, self.empty_text)
             return
         a = int(self.segs[0]["start"] // 3600 * 3600)
         b = int(-(-self.segs[-1]["end"] // 3600) * 3600)
         b = max(b, a + 4 * 3600)
         span = b - a
-        sx = lambda t: (t - a) / span * self.width()
+        sx = lambda t: bar.left() + (t - a) / span * bar.width()
+        p.save()
+        p.setClipPath(path)
         for s in self.segs:
-            rect = QRectF(sx(s["start"]), 0, max(2.0, sx(s["end"]) - sx(s["start"])), 36)
+            rect = QRectF(sx(s["start"]), bar.top(), max(2.0, sx(s["end"]) - sx(s["start"])), bar.height())
             p.fillRect(rect, QColor(T[s["label"]]))
             self.hits.append((rect, tip_row(s["label"], fmt_dur(s["end"] - s["start"])) +
                               f"<br><span style='color:{T['muted']}'>{fmt_time(s['start'])} – {fmt_time(s['end'])}</span>"))
+        gloss = QLinearGradient(0, bar.top(), 0, bar.bottom())
+        gloss.setColorAt(0, QColor(255, 255, 255, 70))
+        gloss.setColorAt(0.45, QColor(255, 255, 255, 18))
+        gloss.setColorAt(0.55, QColor(0, 0, 0, 0))
+        gloss.setColorAt(1, QColor(0, 0, 0, 60))
+        p.fillRect(bar, gloss)
         p.restore()
-        p.setFont(f)
-        p.setPen(QColor(T["muted"]))
+        p.setPen(QPen(QColor(255, 255, 255, 30), 1))
+        p.drawPath(path)
+        p.setFont(display_font(8))
+        p.setPen(QColor(T["faint"]))
         hours = span // 3600
         step = 3 if hours > 12 else 2 if hours > 6 else 1
         for h in range(0, hours + 1, step):
             x = sx(a + h * 3600)
             align = Qt.AlignLeft if h == 0 else Qt.AlignRight if h == hours else Qt.AlignHCenter
-            box = QRectF(x - (0 if h == 0 else 60 if h == hours else 30), 42, 60, 18)
+            box = QRectF(x - (0 if h == 0 else 70 if h == hours else 35), 32, 70, 16)
             p.drawText(box, align | Qt.AlignVCenter, fmt_time(a + h * 3600))
 
 
@@ -270,7 +416,7 @@ class WeekChart(Painted):
     daySelected = Signal(object)
 
     def __init__(self):
-        super().__init__(176)
+        super().__init__(130)
         self.week, self.goal, self.selected = [], 3600, date.today()
         self.setCursor(Qt.PointingHandCursor)
 
@@ -283,44 +429,32 @@ class WeekChart(Painted):
         self.hits = []
         if not self.week:
             return
-        top, bottom = 18, self.height() - 22
+        top, bottom = 14, self.height() - 22
         H = bottom - top
         vmax = max(self.goal * 1.15, *(d["secs"] for d in self.week))
-        n = len(self.week)
-        colw = self.width() / n
-        f = p.font()
-        f.setPointSizeF(8)
-        p.setFont(f)
+        colw = self.width() / len(self.week)
         for i, d in enumerate(self.week):
             sel = d["day"] == self.selected
-            bw = min(30.0, colw - 10)
+            bw = min(22.0, colw - 14)
             x = i * colw + (colw - bw) / 2
-            h = max(2.0, H * d["secs"] / vmax)
-            c = QColor(T["studying"])
+            h = max(3.0, H * d["secs"] / vmax)
+            r = QRectF(x, bottom - h, bw, h)
+            g = QLinearGradient(0, r.top(), 0, r.bottom())
+            hi, lo = QColor(T["aqua"]), QColor(T["aqua_deep"])
             if not sel:
-                c.setAlphaF(0.5)
-            path = QPainterPath()
-            path.addRoundedRect(QRectF(x, bottom - h, bw, h + 4), 4, 4)
-            p.save()
-            p.setClipRect(QRectF(x, top - 4, bw, bottom - top + 4))
-            p.fillPath(path, c)
-            p.restore()
-            fb = QFont(f)
-            fb.setBold(sel)
-            p.setFont(fb)
-            p.setPen(QColor(T["text"] if sel else T["muted"]))
-            p.drawText(QRectF(i * colw, bottom + 4, colw, 18), Qt.AlignCenter, d["day"].strftime("%a"))
-            p.setFont(f)
+                hi.setAlpha(80)
+                lo.setAlpha(50)
+            g.setColorAt(0, hi)
+            g.setColorAt(1, lo)
+            p.fillPath(rounded(r, min(6.0, bw / 2, h / 2)), g)
+            p.setFont(display_font(7, 1))
+            p.setPen(QColor(T["text"] if sel else T["faint"]))
+            p.drawText(QRectF(i * colw, bottom + 6, colw, 14), Qt.AlignCenter, d["day"].strftime("%a"))
             self.hits.append((QRectF(i * colw, 0, colw, self.height()),
                               f"<b>{d['day'].strftime('%A, %b %d')}</b><br>{tip_row('studying', fmt_dur(d['secs']))}"))
         gy = bottom - H * self.goal / vmax
-        pen = QPen(QColor(T["muted"]), 1, Qt.DashLine)
-        p.setPen(pen)
+        p.setPen(QPen(QColor(T["edge_light"]), 1, Qt.DashLine))
         p.drawLine(QPointF(0, gy), QPointF(self.width(), gy))
-        p.setPen(QColor(T["muted"]))
-        tw = p.fontMetrics().horizontalAdvance("goal") + 6
-        p.fillRect(QRectF(0, gy - 16, tw, 14), QColor(T["surface"]))
-        p.drawText(QRectF(0, gy - 16, tw, 14), Qt.AlignLeft | Qt.AlignVCenter, "goal")
 
     def mousePressEvent(self, e):
         if self.week:
@@ -329,147 +463,157 @@ class WeekChart(Painted):
                 self.daySelected.emit(self.week[i]["day"])
 
 
-class BarList(Painted):
-    """Rows of `name ... value` with a thin bar underneath (top distractions)."""
-
-    def __init__(self):
-        super().__init__(5 * 40)
-        self.items, self.color, self.empty = [], "distracted", ""
-
-    def set_data(self, items, color, empty):
-        self.items, self.color, self.empty = items, color, empty
-        self.update()
-
-    def paintEvent(self, e):
-        p = self.painter()
-        if not self.items:
-            p.setPen(QColor(T["muted"]))
-            p.drawText(QRectF(0, 0, self.width(), 20), Qt.AlignLeft | Qt.AlignVCenter, self.empty)
-            return
-        vmax = self.items[0][1] or 1
-        for i, (name, secs) in enumerate(self.items):
-            y = i * 40
-            p.setPen(QColor(T["text"]))
-            p.drawText(QRectF(0, y, self.width() - 60, 20), Qt.AlignLeft | Qt.AlignVCenter,
-                       p.fontMetrics().elidedText(name, Qt.ElideRight, int(self.width() - 70)))
-            p.setPen(QColor(T["text2"]))
-            p.drawText(QRectF(self.width() - 60, y, 60, 20), Qt.AlignRight | Qt.AlignVCenter, fmt_dur(secs))
-            track = QRectF(0, y + 24, self.width(), 4)
-            p.save()
-            clip_round(p, track, 2)
-            p.fillRect(track, QColor(T["track"]))
-            p.fillRect(QRectF(0, y + 24, self.width() * secs / vmax, 4), QColor(T[self.color]))
-            p.restore()
-
-
 class Meters(Painted):
-    """Jev's probabilities as small bars, grouped by question."""
+    """Jev's probabilities as thin capsules, grouped by question."""
 
     def __init__(self):
-        super().__init__(0)
+        super().__init__()
         self.groups = []
 
     def set_data(self, groups):
-        self.groups = groups  # [(title, [(name, value, color, picked)])]
+        self.groups = groups
         rows = sum(1 + len(g[1]) for g in groups)
-        self.setFixedHeight(rows * 20 + 4)
+        self.setFixedHeight(rows * 22 + 4)
         self.update()
 
     def paintEvent(self, e):
         p = self.painter()
         y = 0
-        f = p.font()
-        f.setPointSizeF(8.5)
         for title, rows in self.groups:
-            p.setFont(f)
-            p.setPen(QColor(T["muted"]))
-            p.drawText(QRectF(0, y, self.width(), 20), Qt.AlignLeft | Qt.AlignVCenter, title)
-            y += 20
+            p.setFont(display_font(7, 1.5))
+            p.setPen(QColor(T["aqua"]))
+            p.drawText(QRectF(0, y, self.width(), 22), Qt.AlignLeft | Qt.AlignVCenter, title)
+            y += 22
             for name, v, color, pick in rows:
-                fb = QFont(f)
-                fb.setBold(pick)
-                p.setFont(fb)
-                p.setPen(QColor(T["text"] if pick else T["text2"]))
-                p.drawText(QRectF(0, y, 96, 20), Qt.AlignLeft | Qt.AlignVCenter, name)
-                p.drawText(QRectF(self.width() - 40, y, 40, 20), Qt.AlignRight | Qt.AlignVCenter, f"{round(v * 100)}%")
-                track = QRectF(100, y + 7, self.width() - 148, 6)
-                p.save()
-                clip_round(p, track, 3)
-                p.fillRect(track, QColor(T["track"]))
-                p.fillRect(QRectF(100, y + 7, (self.width() - 148) * v, 6), QColor(T[color]))
-                p.restore()
-                y += 20
+                p.setFont(body_font(13, QFont.DemiBold if pick else QFont.Normal))
+                p.setPen(QColor(T["text"] if pick else T["muted"]))
+                p.drawText(QRectF(0, y, 110, 22), Qt.AlignLeft | Qt.AlignVCenter, name)
+                p.drawText(QRectF(self.width() - 44, y, 44, 22), Qt.AlignRight | Qt.AlignVCenter, f"{round(v * 100)}%")
+                track = QRectF(116, y + 8, self.width() - 170, 6)
+                p.fillPath(rounded(track, 3), QColor(T["track"]))
+                if v > 0:
+                    p.fillPath(rounded(QRectF(track.left(), track.top(), max(6.0, track.width() * v), 6), 3),
+                               QColor(T[color]))
+                y += 22
 
 
 class ImageBox(QWidget):
     def __init__(self, tag, placeholder):
         super().__init__()
         self.tag, self.placeholder, self.pix = tag, placeholder, None
-        self.setMinimumHeight(120)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.setFixedHeight(128)
+        self.setFixedHeight(212)
 
     def set_jpeg(self, data):
+        self.pix = None
         if data:
             pm = QPixmap()
             pm.loadFromData(data, "JPG")
             self.pix = pm
-        else:
-            self.pix = None
         self.update()
 
     def paintEvent(self, e):
         p = QPainter(self)
-        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-        r = QRectF(self.rect())
-        clip_round(p, r, 8)
-        p.fillRect(r, QColor(T["track"]))
+        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform | QPainter.TextAntialiasing)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        path = rounded(r, 16)
+        p.save()
+        p.setClipPath(path)
         if self.pix and not self.pix.isNull():
             scaled = self.pix.scaled(self.size() * self.devicePixelRatioF(), Qt.KeepAspectRatioByExpanding,
                                      Qt.SmoothTransformation)
             scaled.setDevicePixelRatio(self.devicePixelRatioF())
             sz = scaled.deviceIndependentSize()
             p.drawPixmap(QPointF((r.width() - sz.width()) / 2, (r.height() - sz.height()) / 2), scaled)
+            sheen = QLinearGradient(r.topLeft(), r.bottomRight())
+            sheen.setColorAt(0, QColor(255, 255, 255, 34))
+            sheen.setColorAt(0.4, QColor(255, 255, 255, 0))
+            p.fillRect(r, sheen)
         else:
-            p.setPen(QColor(T["muted"]))
+            g = QLinearGradient(r.topLeft(), r.bottomRight())
+            g.setColorAt(0, QColor(58, 72, 86, 150))
+            g.setColorAt(0.6, QColor(20, 25, 32, 200))
+            g.setColorAt(1, QColor(14, 38, 48, 170))
+            p.fillRect(r, g)
+            p.setFont(display_font(8, 1.5))
+            p.setPen(QColor(T["faint"]))
             p.drawText(r, Qt.AlignCenter, self.placeholder)
-        f = p.font()
-        f.setPointSizeF(8)
-        f.setBold(True)
-        p.setFont(f)
-        tw = p.fontMetrics().horizontalAdvance(self.tag) + 14
-        pill = QRectF(6, r.height() - 26, tw, 20)
-        path = QPainterPath()
-        path.addRoundedRect(pill, 10, 10)
-        p.fillPath(path, QColor(0, 0, 0, 160))
-        p.setPen(QColor("white"))
+        p.restore()
+        p.setPen(QPen(QColor(255, 255, 255, 38), 1))
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(path)
+        p.setFont(display_font(7, 1.5))
+        tw = p.fontMetrics().horizontalAdvance(self.tag.upper()) + 20
+        pill = QRectF(10, r.height() - 30, tw, 20)
+        p.fillPath(rounded(pill, 10), QColor(5, 8, 11, 190))
+        p.setPen(QColor(T["text"]))
         p.drawText(pill, Qt.AlignCenter, self.tag)
 
 
+class Stat(QWidget):
+    """A borderless figure: coloured caption, big number, quiet detail line."""
+
+    def __init__(self, key):
+        super().__init__()
+        self.key = key
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(3)
+        self.caption, self.value, self.sub = label("", "StatLabel"), label("", "StatValue"), label("", "Sub")
+        for w in (self.caption, self.value, self.sub):
+            lay.addWidget(w)
+
+    def set(self, caption, value, sub, tip=""):
+        self.caption.setText(f"{dot(self.key, 7)}&nbsp; {caption.upper()}")
+        self.value.setText(value.upper())
+        self.sub.setText(sub)
+        self.setToolTip(tip)
+
+
 # ---------------------------------------------------------------- dialogs
+def style_buttons(btns):
+    for which, name, text in ((QDialogButtonBox.Save, "PillAqua", "SAVE"), (QDialogButtonBox.Cancel, "Pill", "CANCEL")):
+        b = btns.button(which)
+        b.setObjectName(name)
+        b.setText(text)
+        b.setCursor(Qt.PointingHandCursor)
+
+
+def form_label(text):
+    w = label(text.upper(), "StatLabel")
+    w.setMinimumHeight(36)
+    w.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+    return w
+
+
 class GoalDialog(QDialog):
     def __init__(self, parent, goal_secs):
         super().__init__(parent)
         self.setWindowTitle("Daily goal")
-        lay = QHBoxLayout(self)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(22, 20, 22, 18)
+        lay.setSpacing(14)
+        lay.addWidget(section("Study goal per day"))
+        row = QHBoxLayout()
         self.h = QSpinBox()
         self.h.setRange(0, 16)
         self.h.setValue(int(goal_secs // 3600))
+        self.h.setSuffix(" h")
         self.m = QComboBox()
-        self.m.addItems(["0", "15", "30", "45"])
-        self.m.setCurrentText(str(int(goal_secs % 3600 // 60 // 15 * 15)))
-        lay.addWidget(QLabel("Study goal per day:"))
-        lay.addWidget(self.h)
-        lay.addWidget(QLabel("h"))
-        lay.addWidget(self.m)
-        lay.addWidget(QLabel("m"))
+        self.m.addItems(["0 m", "15 m", "30 m", "45 m"])
+        self.m.setCurrentIndex(int(goal_secs % 3600 // 60 // 15))
+        row.addWidget(self.h)
+        row.addWidget(self.m)
+        row.addStretch()
+        lay.addLayout(row)
         btns = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        style_buttons(btns)
         btns.accepted.connect(self.accept)
         btns.rejected.connect(self.reject)
         lay.addWidget(btns)
 
     def secs(self):
-        return self.h.value() * 3600 + int(self.m.currentText()) * 60
+        return self.h.value() * 3600 + self.m.currentIndex() * 15 * 60
 
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -506,16 +650,21 @@ class SettingsDialog(QDialog):
     def __init__(self, parent, cfg, api_key, first_run=False):
         super().__init__(parent)
         self.setWindowTitle("Study Tracker settings")
-        self.setMinimumWidth(520)
+        self.setMinimumWidth(560)
         outer = QVBoxLayout(self)
+        outer.setContentsMargins(24, 22, 24, 20)
+        outer.setSpacing(12)
+        outer.addWidget(label("SETTINGS", "Brand"))
         if first_run:
-            intro = label("<b>Welcome!</b> Paste your Jev API key from TypeSafe AI to start tracking. "
-                          "Everything else can stay as it is.", wrap=True)
-            outer.addWidget(intro)
+            outer.addWidget(label("Welcome! Paste your Jev API key from TypeSafe AI to start tracking. "
+                                  "Everything else can stay as it is.", "Sub", wrap=True))
+        outer.addSpacing(4)
         form = QFormLayout()
-        form.setLabelAlignment(Qt.AlignRight)
-        form.setVerticalSpacing(10)
+        form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        form.setHorizontalSpacing(16)
+        form.setVerticalSpacing(12)
         outer.addLayout(form)
+        row_label = form_label
 
         key_row = QHBoxLayout()
         self.key = QLineEdit(api_key or "")
@@ -525,8 +674,9 @@ class SettingsDialog(QDialog):
         show.toggled.connect(lambda on: self.key.setEchoMode(QLineEdit.Normal if on else QLineEdit.Password))
         key_row.addWidget(self.key)
         key_row.addWidget(show)
-        form.addRow("Jev API key", key_row)
-        get_key = label('<a href="https://typesafe.ai">Get a key from TypeSafe AI</a> · stored only on this PC', "sub")
+        form.addRow(row_label("Jev API key"), key_row)
+        get_key = label('<a href="https://typesafe.ai" style="color:%s">Get a key from TypeSafe AI</a>'
+                        ' · stored only on this PC' % T["aqua"], "Faint")
         get_key.setOpenExternalLinks(True)
         form.addRow("", get_key)
         if first_run or not api_key:
@@ -543,41 +693,45 @@ class SettingsDialog(QDialog):
         cam_row.addSpacing(12)
         cam_row.addWidget(self.cam_index)
         cam_row.addStretch()
-        form.addRow("Webcam", cam_row)
+        form.addRow(row_label("Webcam"), cam_row)
 
         self.subjects = QPlainTextEdit(cfg["study_subjects"])
-        self.subjects.setFixedHeight(64)
-        form.addRow("What you study", self.subjects)
+        self.subjects.setFixedHeight(72)
+        form.addRow(row_label("What you study"), self.subjects)
 
+        idle_row = QHBoxLayout()
         self.idle = QSpinBox()
         self.idle.setRange(1, 60)
         self.idle.setSuffix(" min")
         self.idle.setValue(max(1, round(cfg["idle_phone_seconds"] / 60)))
-        form.addRow("At desk, no input for", self.idle)
-        form.addRow("", label("…counts as phone time (needs the webcam).", "sub"))
+        idle_row.addWidget(self.idle)
+        idle_row.addWidget(label("at the desk with no input counts as phone time", "Faint"))
+        idle_row.addStretch()
+        form.addRow(row_label("Idle"), idle_row)
 
         self.study_apps = QLineEdit(", ".join(cfg["always_study_apps"]))
         self.study_apps.setPlaceholderText("e.g. Anki.exe, SumatraPDF.exe")
-        form.addRow("Always studying in", self.study_apps)
+        form.addRow(row_label("Always studying"), self.study_apps)
         self.distract_apps = QLineEdit(", ".join(cfg["always_distracting_apps"]))
         self.distract_apps.setPlaceholderText("e.g. Discord.exe, Steam.exe")
-        form.addRow("Always distracted in", self.distract_apps)
+        form.addRow(row_label("Always distracted"), self.distract_apps)
 
         self.autostart = QCheckBox("Start Study Tracker when I sign in to Windows")
         self.autostart.setChecked(autostart_enabled())
         form.addRow("", self.autostart)
 
         bottom = QHBoxLayout()
-        folder = QPushButton("Open data folder")
+        folder = QPushButton("OPEN DATA FOLDER")
+        folder.setObjectName("Pill")
         folder.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(core.APP_DIR))))
         bottom.addWidget(folder)
         bottom.addStretch()
         btns = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        btns.button(QDialogButtonBox.Save).setObjectName("primary")
+        style_buttons(btns)
         btns.accepted.connect(self.accept)
         btns.rejected.connect(self.reject)
         bottom.addWidget(btns)
-        outer.addSpacing(6)
+        outer.addSpacing(8)
         outer.addLayout(bottom)
 
     def values(self):
@@ -594,44 +748,17 @@ class SettingsDialog(QDialog):
         }
 
 
-# ---------------------------------------------------------------- main window
-class Switch(QAbstractButton):
-    """A small on/off switch with its label on the left."""
-    def __init__(self, text):
-        super().__init__()
-        self.setCheckable(True)
-        self.setText(text)
-        self.setCursor(Qt.PointingHandCursor)
-
-    def sizeHint(self):
-        return QSize(self.fontMetrics().horizontalAdvance(self.text()) + 54, 30)
-
-    def paintEvent(self, e):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        fm = self.fontMetrics()
-        tw = fm.horizontalAdvance(self.text())
-        p.setPen(QColor(T["text"] if self.isEnabled() else T["muted"]))
-        p.drawText(QRectF(0, 0, tw + 2, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
-        track = QRectF(tw + 10, (self.height() - 20) / 2, 36, 20)
-        on = self.isChecked()
-        p.setPen(Qt.NoPen if on else QPen(QColor(T["muted"]), 1.2))
-        p.setBrush(QColor(T["studying"]) if on else QColor(T["surface"]))
-        p.drawRoundedRect(track, 10, 10)
-        r = 7 if on else 6
-        cx = track.right() - 10 if on else track.left() + 10
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor("white") if on else QColor(T["muted"]))
-        p.drawEllipse(QPointF(cx, track.center().y()), r, r)
-
-
+# ---------------------------------------------------------------- icons
 def dot_icon(color, size=64):
     pm = QPixmap(size, size)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
-    p.setBrush(QColor(color))
-    p.setPen(QPen(QColor("white"), size * 0.08))
+    g = QRadialGradient(QPointF(size * 0.4, size * 0.32), size * 0.6)
+    g.setColorAt(0, QColor(color).lighter(160))
+    g.setColorAt(1, QColor(color))
+    p.setBrush(g)
+    p.setPen(QPen(QColor("#0b0f14"), size * 0.07))
     m = size * 0.1
     p.drawEllipse(QRectF(m, m, size - 2 * m, size - 2 * m))
     p.end()
@@ -643,18 +770,30 @@ def app_icon():
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
-    path = QPainterPath()
-    path.addRoundedRect(QRectF(8, 8, 240, 240), 56, 56)
-    p.fillPath(path, QColor("#2a78d6"))
-    p.setPen(QPen(QColor("white"), 22, Qt.SolidLine, Qt.RoundCap))
-    p.setBrush(Qt.NoBrush)
-    p.drawArc(QRectF(52, 52, 152, 152), 90 * 16, -280 * 16)
-    p.drawLine(QPointF(128, 128), QPointF(128, 82))
-    p.drawLine(QPointF(128, 128), QPointF(160, 146))
+    body = QRectF(8, 8, 240, 240)
+    g = QLinearGradient(0, 8, 0, 248)
+    g.setColorAt(0, QColor("#3a4452"))
+    g.setColorAt(0.5, QColor("#161b22"))
+    g.setColorAt(1, QColor("#06080b"))
+    p.fillPath(rounded(body, 60), g)
+    p.setPen(QPen(QColor(255, 255, 255, 60), 3))
+    p.drawPath(rounded(body.adjusted(1.5, 1.5, -1.5, -1.5), 58))
+    ring = QRectF(58, 58, 140, 140)
+    p.setPen(QPen(QColor("#05070a"), 24, Qt.SolidLine, Qt.RoundCap))
+    p.drawEllipse(ring)
+    cg = QConicalGradient(QPointF(128, 128), 90)
+    cg.setColorAt(0, QColor(T["aqua"]))
+    cg.setColorAt(1, QColor(T["iris_a"]))
+    p.setPen(QPen(cg, 24, Qt.SolidLine, Qt.RoundCap))
+    p.drawArc(ring, 90 * 16, -270 * 16)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(T["aqua"]))
+    p.drawEllipse(QPointF(128, 128), 16, 16)
     p.end()
     return QIcon(pm)
 
 
+# ---------------------------------------------------------------- main window
 class MainWindow(QMainWindow):
     def __init__(self, store, cfg, tracker):
         super().__init__()
@@ -665,198 +804,179 @@ class MainWindow(QMainWindow):
         self.quitting = False
         self.told_about_tray = False
         self.summary = None
+        self.where_text = ""
         self.setWindowTitle(core.APP_NAME)
         self.setWindowIcon(app_icon())
-        self.setMinimumSize(1060, 760)
-        self.resize(1180, 800)
+        self.setMinimumSize(1040, 760)
+        self.resize(1200, 800)
 
         root = QWidget()
-        root.setObjectName("root")
+        root.setObjectName("Root")
         self.setCentralWidget(root)
         page = QVBoxLayout(root)
-        page.setContentsMargins(20, 16, 20, 12)
-        page.setSpacing(12)
+        page.setContentsMargins(32, 22, 32, 22)
+        page.setSpacing(16)
 
-        # header
+        # top bar: brand left, day picker right
         head = QHBoxLayout()
-        brand = label("Study Tracker", "brand")
-        head.addWidget(brand)
+        logo = QLabel()
+        logo.setPixmap(app_icon().pixmap(26, 26))
+        head.addWidget(logo)
+        head.addSpacing(8)
+        head.addWidget(label("STUDY·TRACKER", "Brand"))
         head.addStretch()
-        pill = QFrame()
-        pill.setObjectName("pill")
-        pl = QHBoxLayout(pill)
-        pl.setContentsMargins(12, 4, 14, 4)
-        self.pill_dot = label()
-        self.pill_text = label("Starting…")
-        self.pill_text.setStyleSheet("font-weight:600")
-        pl.addWidget(self.pill_dot)
-        pl.addWidget(self.pill_text)
-        head.addWidget(pill)
-        nav = QFrame()
-        nav.setObjectName("datenav")
-        nl = QHBoxLayout(nav)
-        nl.setContentsMargins(2, 0, 2, 0)
         self.prev_btn = QPushButton("‹")
         self.next_btn = QPushButton("›")
         for b in (self.prev_btn, self.next_btn):
-            b.setObjectName("nav")
+            b.setObjectName("Nav")
             b.setCursor(Qt.PointingHandCursor)
-        self.day_label = label("Today", "dayLabel")
+        self.day_label = label("TODAY", "Crumb")
         self.day_label.setAlignment(Qt.AlignCenter)
-        nl.addWidget(self.prev_btn)
-        nl.addWidget(self.day_label)
-        nl.addWidget(self.next_btn)
-        head.addWidget(nav)
-        self.cam_switch = Switch("Webcam")
-        self.cam_switch.setChecked(bool(self.cfg["use_webcam"]))
-        self.cam_switch.setToolTip("Use the webcam to spot phone use and breaks. Off = screen only.")
-        self.cam_switch.toggled.connect(self.set_webcam)
-        head.addSpacing(6)
-        head.addWidget(self.cam_switch)
-        head.addSpacing(6)
-        self.pause_btn = QPushButton("Pause")
-        self.settings_btn = QPushButton("Settings")
-        head.addWidget(self.pause_btn)
-        head.addWidget(self.settings_btn)
+        head.addWidget(self.prev_btn)
+        head.addWidget(self.day_label)
+        head.addWidget(self.next_btn)
         page.addLayout(head)
         self.prev_btn.clicked.connect(lambda: self.set_day(self.day - timedelta(days=1)))
         self.next_btn.clicked.connect(lambda: self.set_day(self.day + timedelta(days=1)))
-        self.pause_btn.clicked.connect(self.toggle_pause)
-        self.settings_btn.clicked.connect(self.open_settings)
 
-        # tier 1: headline + KPIs
-        row1 = QHBoxLayout()
-        row1.setSpacing(12)
-        hero = Card()
-        hl = QHBoxLayout()
-        hl.setSpacing(28)
-        hero.body.addLayout(hl)
+        # main: the dial and week on the left, what's happening now on the right
+        main = QHBoxLayout()
+        main.setSpacing(44)
         left = QVBoxLayout()
-        left.setSpacing(4)
-        self.studied_label = label("Studied today", "eyebrow")
-        self.studied = label("0m", "big")
-        self.goal_bar = GoalBar()
-        goal_row = QHBoxLayout()
-        self.goal_btn = QPushButton("")
-        self.goal_btn.setObjectName("link")
-        self.goal_btn.setCursor(Qt.PointingHandCursor)
-        self.goal_btn.setToolTip("Change your daily goal")
-        self.goal_btn.clicked.connect(self.edit_goal)
-        self.focus = label("", "sub")
-        goal_row.addWidget(self.goal_btn)
-        goal_row.addStretch()
-        goal_row.addWidget(self.focus)
-        left.addStretch()
-        left.addWidget(self.studied_label)
-        left.addWidget(self.studied)
+        left.setSpacing(10)
+        self.dial = Dial()
+        self.dial.clicked.connect(self.edit_goal)
+        left.addWidget(self.dial, 1)
         left.addSpacing(6)
-        left.addWidget(self.goal_bar)
-        left.addLayout(goal_row)
-        left.addStretch()
-        hl.addLayout(left, 10)
-        right = QVBoxLayout()
-        right.setSpacing(12)
-        self.split = SplitBar()
-        right.addStretch()
-        right.addWidget(self.split)
-        self.key = QGridLayout()
-        self.key.setHorizontalSpacing(18)
-        self.key.setVerticalSpacing(4)
-        self.key_labels = {}
-        for i, l in enumerate(LABELS):
-            name, pct = label(), label()
-            pct.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            self.key.addWidget(name, i // 2, (i % 2) * 2)
-            self.key.addWidget(pct, i // 2, (i % 2) * 2 + 1)
-            self.key_labels[l] = (name, pct)
-        right.addLayout(self.key)
-        right.addStretch()
-        hl.addLayout(right, 14)
-        row1.addWidget(hero, 15)
-        kpis = QGridLayout()
-        kpis.setSpacing(12)
-        self.kpi = {}
-        for i, key in enumerate(["distracted", "phone", "away", "looking_away"]):
-            c = Card()
-            c.body.setSpacing(2)
-            c.body.setContentsMargins(16, 14, 16, 14)
-            name, value, sub = label(), label("", "kpiValue"), label("", "sub")
-            name.setStyleSheet("font-weight:600")
-            for w in (name, value, sub):
-                c.body.addWidget(w)
-            kpis.addWidget(c, i // 2, i % 2)
-            self.kpi[key] = (name, value, sub)
-        row1.addLayout(kpis, 10)
-        page.addLayout(row1)
-
-        # tier 2: timeline
-        tl = Card("Through the day")
-        self.timeline = Timeline()
-        tl.body.addWidget(self.timeline)
-        page.addWidget(tl)
-
-        # tier 3: detail
-        row3 = QHBoxLayout()
-        row3.setSpacing(12)
-        dc = Card("Top distractions")
-        self.distractions = BarList()
-        dc.body.addWidget(self.distractions)
-        dc.body.addStretch()
-        wc = Card("Last 7 days")
+        week_head = QHBoxLayout()
+        week_head.addWidget(section("Last 7 days"))
+        week_head.addStretch()
+        self.goal_key = label("", "Legend")
+        week_head.addWidget(self.goal_key)
+        left.addLayout(week_head)
         self.week = WeekChart()
         self.week.daySelected.connect(self.set_day)
-        wc.body.addWidget(self.week)
-        wc.body.addStretch()
-        lc = Card("Live view")
+        left.addWidget(self.week)
+        left_w = QWidget()
+        left_w.setLayout(left)
+        left_w.setFixedWidth(340)
+        left.setContentsMargins(0, 0, 0, 0)
+        main.addWidget(left_w)
+
+        right = QVBoxLayout()
+        right.setContentsMargins(0, 8, 0, 0)
+        right.setSpacing(8)
+        right.addWidget(section("Right now"))
         vr = QHBoxLayout()
+        vr.setSpacing(12)
         self.verdict_dot = label()
-        self.verdict = label("—", "verdict")
+        self.verdict = label("—", "Verdict")
         vr.addWidget(self.verdict_dot)
         vr.addWidget(self.verdict)
         vr.addStretch()
-        lc.body.addLayout(vr)
-        self.where = label("", "sub")
+        right.addLayout(vr)
+        self.where = label("", "Where")
         self.where.setTextFormat(Qt.PlainText)
         self.where.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        lc.body.addWidget(self.where)
+        right.addWidget(self.where)
+        self.key_btn = QPushButton("ADD API KEY")
+        self.key_btn.setObjectName("PillAqua")
+        self.key_btn.setCursor(Qt.PointingHandCursor)
+        self.key_btn.clicked.connect(lambda: self.open_settings(first_run=not self.tracker.api_key))
+        self.key_btn.hide()
+        right.addWidget(self.key_btn, 0, Qt.AlignLeft)
+        self.err = label("", "Err", wrap=True)
+        self.err.setTextFormat(Qt.PlainText)
+        right.addWidget(self.err)
+        right.addSpacing(6)
         self.shots = QWidget()
         shots = QHBoxLayout(self.shots)
         shots.setContentsMargins(0, 0, 0, 0)
-        shots.setSpacing(8)
+        shots.setSpacing(12)
         self.img_screen = ImageBox("Screen", "No screenshot yet")
         self.img_cam = ImageBox("Webcam", "No webcam")
         shots.addWidget(self.img_screen, 16)
         shots.addWidget(self.img_cam, 10)
-        lc.body.addWidget(self.shots)
-        self.why_btn = QPushButton("▸  How Jev classified it")
-        self.why_btn.setObjectName("link")
-        self.why_btn.setCursor(Qt.PointingHandCursor)
-        self.why_btn.clicked.connect(self.toggle_why)
-        lc.body.addWidget(self.why_btn)
+        right.addWidget(self.shots)
         self.meters = Meters()
         self.meters.hide()
-        lc.body.addWidget(self.meters)
-        self.key_btn = QPushButton("Add API key…")
-        self.key_btn.setObjectName("primary")
-        self.key_btn.setCursor(Qt.PointingHandCursor)
-        self.key_btn.clicked.connect(lambda: self.open_settings(first_run=not self.tracker.api_key))
-        self.key_btn.hide()
-        lc.body.addWidget(self.key_btn, 0, Qt.AlignLeft)
-        self.err = label("", "err", wrap=True)
-        self.err.setTextFormat(Qt.PlainText)
-        lc.body.addWidget(self.err)
-        lc.body.addStretch()
-        row3.addWidget(dc, 1)
-        row3.addWidget(wc, 1)
-        row3.addWidget(lc, 1)
-        page.addLayout(row3, 1)
+        right.addWidget(self.meters)
+        self.why_btn = QPushButton("▸  How Jev classified it")
+        self.why_btn.setObjectName("Link")
+        self.why_btn.setCursor(Qt.PointingHandCursor)
+        self.why_btn.clicked.connect(self.toggle_why)
+        right.addWidget(self.why_btn, 0, Qt.AlignLeft)
+        right.addStretch()
+        stats = QHBoxLayout()
+        stats.setSpacing(28)
+        self.stats = {k: Stat(k) for k in ("distracted", "phone", "away", "looking_away")}
+        for s in self.stats.values():
+            stats.addWidget(s, 1)
+        right.addLayout(stats)
+        main.addLayout(right, 1)
+        page.addLayout(main, 1)
 
-        foot = QHBoxLayout()
-        self.foot = label("", "foot")
-        foot.addWidget(self.foot)
-        foot.addStretch()
-        foot.addWidget(label("Images are sent to Jev only when something changes, and are never saved.", "foot"))
-        page.addLayout(foot)
+        # the day as one glossy strip
+        day_head = QHBoxLayout()
+        day_head.addWidget(section("Through the day"))
+        day_head.addStretch()
+        self.legend = label("", "Legend")
+        day_head.addWidget(self.legend)
+        page.addSpacing(4)
+        page.addLayout(day_head)
+        self.timeline = Timeline()
+        page.addWidget(self.timeline)
+
+        # console capsule: spend on the left, pause in the middle, webcam + settings on the right
+        console = QFrame()
+        console.setObjectName("Console")
+        console.setFixedHeight(80)
+        cl = QHBoxLayout(console)
+        cl.setContentsMargins(30, 8, 22, 8)
+        cl.setSpacing(12)
+        info = QVBoxLayout()
+        info.setSpacing(0)
+        self.foot = label("", "Sub")
+        info.addStretch()
+        info.addWidget(self.foot)
+        info.addWidget(label("Images go to Jev only when something changes and are never saved", "Faint"))
+        info.addStretch()
+        info_w = QWidget()
+        info_w.setLayout(info)
+        cl.addWidget(info_w, 1)
+        self.pause_btn = QPushButton()
+        self.pause_btn.setObjectName("Round")
+        self.pause_btn.setCursor(Qt.PointingHandCursor)
+        self.pause_btn.setIconSize(QSize(24, 24))
+        self.pause_btn.clicked.connect(self.toggle_pause)
+        cl.addWidget(self.pause_btn)
+        tools = QHBoxLayout()
+        tools.setSpacing(12)
+        tools.addStretch()
+        self.cam_btn = QPushButton("  WEBCAM")
+        self.cam_btn.setObjectName("Pill")
+        self.cam_btn.setCheckable(True)
+        self.cam_btn.setCursor(Qt.PointingHandCursor)
+        self.cam_btn.setIcon(icon("cam", T["muted"], "#03202c", 18))
+        self.cam_btn.setIconSize(QSize(18, 18))
+        self.cam_btn.setChecked(bool(self.cfg["use_webcam"]))
+        self.cam_btn.setToolTip("Use the webcam to spot phone use and breaks. Off = screen only.")
+        self.cam_btn.toggled.connect(self.set_webcam)
+        tools.addWidget(self.cam_btn)
+        settings_btn = QPushButton()
+        settings_btn.setObjectName("RoundSmall")
+        settings_btn.setCursor(Qt.PointingHandCursor)
+        settings_btn.setIcon(icon("tune", T["text"], size=18))
+        settings_btn.setIconSize(QSize(18, 18))
+        settings_btn.setToolTip("Settings")
+        settings_btn.clicked.connect(self.open_settings)
+        tools.addWidget(settings_btn)
+        tools_w = QWidget()
+        tools_w.setLayout(tools)
+        tools.setContentsMargins(0, 0, 0, 0)
+        cl.addWidget(tools_w, 1)
+        page.addSpacing(4)
+        page.addWidget(console)
 
         # tray
         self.tray = QSystemTrayIcon(dot_icon(T["muted"]), self)
@@ -882,17 +1002,10 @@ class MainWindow(QMainWindow):
         self.status_timer.start()
         self.summary_timer = QTimer(self, interval=10000, timeout=self.refresh_summary)
         self.summary_timer.start()
-        QGuiApplication.styleHints().colorSchemeChanged.connect(self.on_theme)
         self.set_day(date.today())
         self.tick()
 
     # -------------------------------------------------- actions
-    def on_theme(self, *_):
-        apply_theme(QApplication.instance())
-        self.shown_check = None
-        self.refresh_summary()
-        self.tick()
-
     def set_day(self, d):
         today = date.today()
         self.day = min(d, today)
@@ -902,9 +1015,8 @@ class MainWindow(QMainWindow):
         elif self.day == today - timedelta(days=1):
             text = "Yesterday"
         else:
-            text = self.day.strftime("%a, %b %d").replace(" 0", " ")
-        self.day_label.setText(text)
-        self.studied_label.setText("Studied today" if self.day == today else f"Studied · {text}")
+            text = self.day.strftime("%a %b %d").replace(" 0", " ")
+        self.day_label.setText(text.upper())
         self.next_btn.setEnabled(self.day < today)
         self.refresh_summary()
 
@@ -914,12 +1026,11 @@ class MainWindow(QMainWindow):
 
     def set_webcam(self, on):
         on = bool(on)
-        for w in (self.cam_switch, self.act_cam):
+        for w in (self.cam_btn, self.act_cam):
             if w.isChecked() != on:
                 w.blockSignals(True)
                 w.setChecked(on)
                 w.blockSignals(False)
-        self.cam_switch.update()
         if self.cfg["use_webcam"] != on:
             self.cfg["use_webcam"] = on
             self.save_cfg()
@@ -929,7 +1040,6 @@ class MainWindow(QMainWindow):
         core.save_config({k: v for k, v in self.cfg.items() if v != core.DEFAULTS.get(k)})
 
     def toggle_why(self):
-        """Jev's answer takes the images' place, so the card never needs more height."""
         on = not self.meters.isVisible()
         self.meters.setVisible(on)
         self.shots.setVisible(not on)
@@ -994,40 +1104,30 @@ class MainWindow(QMainWindow):
         self.summary = s
         t = s["totals"]
         tracked = sum(t.values())
-        self.studied.setText(fmt_dur(t["studying"]))
-        goal = s["goal_secs"]
-        self.goal_bar.set_data(t["studying"] / goal)
-        self.goal_btn.setText((f"{fmt_dur(goal)} goal reached  ✎" if t["studying"] >= goal
-                               else f"{fmt_dur(goal - t['studying'])} to your {fmt_dur(goal)} goal  ✎"))
-        self.focus.setText(f"{round(100 * t['studying'] / tracked)}% focused" if tracked else "")
-        self.split.set_data(t)
-        for l, (name, pct) in self.key_labels.items():
-            name.setText(f"{swatch(l)}&nbsp; <span style='color:{T['text2']}'>{NAMES[l]}</span>")
-            pct.setText(f"<b>{round(100 * t[l] / tracked) if tracked else 0}%</b>")
+        today = self.day == date.today()
+        caption = "STUDIED TODAY" if today else "STUDIED"
+        self.dial.set_data(t["studying"], s["goal_secs"],
+                           round(100 * t["studying"] / tracked) if tracked else None, caption)
+        self.legend.setText("&nbsp;&nbsp;&nbsp;&nbsp;".join(
+            f"{dot(l, 7)}&nbsp; {NAMES[l].upper()} {num(f'{round(100 * t[l] / tracked)}%')}"
+            for l in LABELS if tracked and t[l] / tracked >= 0.005))
 
         plural = lambda n, w: f"{n} {w}" + ("" if n == 1 else "s")
         top = s["top_distract"]
-        cards = {
-            "distracted": ("Distracted on screen", fmt_dur(t["distracted"]),
-                           f"mostly {app_name(top[0][0])}" if top else "off-task apps and sites"),
-            "phone": ("On phone", fmt_dur(t["phone"]), plural(len(s["phone_pickups"]), "pickup")),
-            "away": ("Left the desk", plural(len(s["left_desk"]), "time"),
-                     f"{fmt_dur(t['away'])} away · breaks ≥ {self.cfg['left_desk_min_seconds']}s"),
-            "looking_away": ("Looked away", plural(len(s["looked_away"]), "time"),
-                             f"{fmt_dur(t['looking_away'])} total · ≥ {self.cfg['looked_away_min_seconds'] // 60} min each"),
-        }
-        for k, (title, value, sub) in cards.items():
-            n, v, sb = self.kpi[k]
-            n.setText(f"{swatch(k)}&nbsp; {title}")
-            v.setText(value)
-            sb.setText(sub)
+        top_tip = "<br>".join(f"{app_name(a)} &nbsp;<b>{fmt_dur(secs)}</b>" for a, secs in top)
+        self.stats["distracted"].set("Distracted", fmt_dur(t["distracted"]),
+                                     f"mostly {app_name(top[0][0])}" if top else "nothing yet, nice",
+                                     f"<b>Top distractions</b><br>{top_tip}" if top else "")
+        self.stats["phone"].set("On phone", fmt_dur(t["phone"]), plural(len(s["phone_pickups"]), "pickup"))
+        self.stats["away"].set("Left desk", f"{len(s['left_desk'])}×", f"{fmt_dur(t['away'])} away",
+                               f"Breaks of {self.cfg['left_desk_min_seconds']}s or more")
+        self.stats["looking_away"].set("Looked away", f"{len(s['looked_away'])}×", f"{fmt_dur(t['looking_away'])} total",
+                                       f"Stretches of {self.cfg['looked_away_min_seconds'] // 60} min or more")
 
-        today = self.day == date.today()
         self.timeline.set_data(s["segments"], "No data yet today" if today else "No data for this day")
-        self.distractions.set_data([(app_name(a), secs) for a, secs in top], "distracted",
-                                   "Nothing distracting yet. Nice.")
-        self.week.set_data(s["week"], goal, self.day)
-        self.foot.setText(f"{s['calls']} Jev checks · ≈ ${s['usd']:.3f} spent {'today' if today else 'this day'}")
+        self.week.set_data(s["week"], s["goal_secs"], self.day)
+        self.goal_key.setText(f"<span style='color:{T['edge_light']}'>- - -</span>&nbsp; GOAL {num(fmt_dur(s['goal_secs']))}")
+        self.foot.setText(f"{s['calls']} Jev checks · ≈ ${s['usd']:.3f} {'today' if today else 'that day'}")
 
     def live_state(self):
         st = self.tracker.status
@@ -1044,32 +1144,35 @@ class MainWindow(QMainWindow):
         st = self.tracker.status
         state = self.live_state()
         last = st["last"]
-        name = {"nokey": "Add your API key", "paused": "Paused", None: "Starting…"}.get(state) or NAMES[state]
+        name = {"nokey": "No API key", "paused": "Paused", None: "Starting…"}.get(state) or NAMES[state]
         color = T[state] if state in LABELS else T["muted"]
-        self.pill_dot.setText(f'<span style="color:{color}; font-size:11pt">●</span>')
-        self.pill_text.setText(name)
-        self.verdict_dot.setText(f'<span style="color:{color}; font-size:13pt">●</span>')
-        self.verdict.setText(name)
-        self.pause_btn.setText("Resume" if self.tracker.paused else "Pause")
+        self.verdict_dot.setText(dot(color, 15))
+        self.verdict.setText(name.upper())
+        paused = self.tracker.paused
+        self.pause_btn.setIcon(icon("play" if paused else "pause", T["aqua"] if paused else T["text"], size=24))
+        self.pause_btn.setToolTip("Resume tracking" if paused else "Pause tracking")
         self.pause_btn.setEnabled(bool(self.tracker.api_key))
-        self.act_pause.setText("Resume tracking" if self.tracker.paused else "Pause tracking")
+        self.act_pause.setText("Resume tracking" if paused else "Pause tracking")
 
         if state == "nokey":
-            self.set_where("Paste your Jev API key to start tracking.")
+            self.set_where("Add your Jev API key to start tracking")
+        elif state == "paused":
+            self.set_where("Tracking is paused and the webcam is off")
         elif last and state in LABELS:
             if last["idle_phone_secs"] and state == "phone":
-                self.set_where(f"No keyboard or mouse for {fmt_dur(last['idle_phone_secs'])} at the desk, counted as phone")
+                self.set_where(f"No keyboard or mouse for {fmt_dur(last['idle_phone_secs'])} at the desk")
             else:
                 self.set_where(f"{app_name(last['app'])} · {last['title']}")
         else:
             self.set_where("")
         self.where.setToolTip(last["title"] if last else "")
         self.err.setText(st["error"] or "")
+        self.err.setVisible(bool(st["error"]))
         self.key_btn.setVisible(state == "nokey" or "API key" in (st["error"] or ""))
         self.img_cam.setVisible(bool(self.cfg["use_webcam"]))
 
         check = st["last_check"]
-        key = None if (self.tracker.paused or not check) else check["ts"]
+        key = None if (paused or not check) else check["ts"]
         if key != self.shown_check:
             self.shown_check = key
             frames = self.tracker.frames if key else {"screen": None, "cam": None}
@@ -1083,11 +1186,10 @@ class MainWindow(QMainWindow):
             secs += max(0.0, min(time.time() - last["ts"], 5.0))
         secs = int(secs)
         clock = f"{secs // 3600}:{secs % 3600 // 60:02d}"
-        dot = DOTS.get(state, "⚪")
-        self.setWindowTitle(f"{dot} {clock} — Study Tracker")
+        self.setWindowTitle(f"{DOTS.get(state, '⚪')} {clock} — Study Tracker")
         self.tray.setToolTip(f"Study Tracker — {name}\nStudied today: {fmt_dur(secs)}")
-        if self._tray_state != (state, is_dark()):
-            self._tray_state = (state, is_dark())
+        if self._tray_state != state:
+            self._tray_state = state
             self.tray.setIcon(dot_icon(color))
 
     def set_where(self, text):
@@ -1096,8 +1198,7 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        if hasattr(self, "where_text"):
-            QTimer.singleShot(0, lambda: self.set_where(self.where_text))
+        QTimer.singleShot(0, lambda: self.set_where(self.where_text))
 
     def update_meters(self, check):
         if not check:
@@ -1116,7 +1217,7 @@ class MainWindow(QMainWindow):
                 ("attentive", "Attentive", "studying"), ("phone", "On phone", "phone"),
                 ("looking_away", "Looking away", "looking_away"), ("away", "Away", "away")]]))
         when = datetime.fromtimestamp(check["ts"]).strftime("%H:%M:%S")
-        groups.append((f"Checked {when} · triggered by {', '.join(check['reasons'])}", []))
+        groups.append((f"Checked {when} · {', '.join(check['reasons'])}", []))
         self.meters.set_data(groups)
 
 
@@ -1126,7 +1227,6 @@ def main():
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("StudyTracker.App")
     app = QApplication(sys.argv)
     app.setApplicationName(core.APP_NAME)
-    app.setStyle("Fusion")
     app.setQuitOnLastWindowClosed(False)
     apply_theme(app)
 
@@ -1141,7 +1241,6 @@ def main():
     tracker = core.Tracker(store, cfg, core.load_api_key())
     tracker.start()
     win = MainWindow(store, cfg, tracker)
-    win.setWindowIcon(app_icon())
     app.setWindowIcon(app_icon())
     if "--snapshot" in sys.argv:  # dev aid: render the window off-screen to a PNG after a few samples, then quit
         out = sys.argv[sys.argv.index("--snapshot") + 1]
