@@ -356,10 +356,19 @@ async fn handle_ws(mut socket: WebSocket, app: Arc<ServerApp>) {
     let mut ping_interval = tokio::time::interval(Duration::from_millis(1500));
     ping_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut last_pong = Instant::now();
+    let mut last_tick = Instant::now();
 
     loop {
         tokio::select! {
             _ = ping_interval.tick() => {
+                let now = Instant::now();
+                // If the PC just woke from sleep / lid-closed Modern Standby, the tick gap
+                // will be >> 1.5s — reset pong deadline so we don't drop a live tab on wake!
+                if now.duration_since(last_tick) > Duration::from_secs(5) {
+                    last_pong = now;
+                }
+                last_tick = now;
+
                 if app.shared.shutdown_flag.load(Ordering::Relaxed) {
                     let _ = socket.send(Message::Close(None)).await;
                     break;
@@ -414,13 +423,33 @@ pub fn spawn_tab_watchdog(app: Arc<ServerApp>) {
     let started_at = Instant::now();
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_millis(200));
+        let mut last_tick = Instant::now();
+        let mut wake_grace_until: Option<Instant> = None;
+
         loop {
             tick.tick().await;
+            let now = Instant::now();
+
+            // Detect OS sleep/lid-close wake jump (> 3s between 200ms ticks):
+            // grant a 15s grace window so the browser tab can wake & reconnect its WebSocket!
+            if now.duration_since(last_tick) > Duration::from_secs(3) {
+                wake_grace_until = Some(now + Duration::from_secs(15));
+                if let Ok(mut z) = app.shared.last_zero_at.lock() {
+                    if z.is_some() {
+                        *z = Some(now);
+                    }
+                }
+            }
+            last_tick = now;
+
             if app.shared.shutdown_flag.load(Ordering::Relaxed) {
                 let _ = app.shutdown_tx.send(true);
                 break;
             }
             if app.shared.no_auto_shutdown {
+                continue;
+            }
+            if wake_grace_until.map(|u| now < u).unwrap_or(false) {
                 continue;
             }
 

@@ -838,27 +838,50 @@
   .leg-dot { width: 8px; height: 8px; border-radius: 50%; }
   .leg-dot.s { background: var(--green); }
   .leg-dot.d { background: var(--coral); }
-  .leg-dot.i { background: var(--gray-seg); }
+  .leg-dot.a { background: #ca8a04; }
+  .leg-dot.g {
+    background: repeating-linear-gradient(-45deg, rgba(255,255,255,0.22), rgba(255,255,255,0.22) 2px, #121218 2px, #121218 4px);
+    border: 1px solid rgba(255,255,255,0.18);
+  }
 
   .tl-track {
-    height: 22px;
+    position: relative;
+    height: 24px;
     border-radius: var(--radius-pill);
-    background: var(--surface-2);
+    background: #0d0d11;
+    border: 1px solid var(--hairline);
     overflow: hidden;
-    display: flex;
-    gap: 1px;
   }
   .tl-seg {
-    height: 100%;
-    min-width: 2px;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    min-width: 1.5px;
     cursor: pointer;
     transition: opacity 0.12s, filter 0.12s;
   }
-  .tl-seg:hover { filter: brightness(1.22); }
+  .tl-seg:hover { filter: brightness(1.25); z-index: 2; }
   .tl-seg.studying { background: var(--green); }
   .tl-seg.distracted { background: var(--coral); }
-  .tl-seg.neutral { background: #3a3a46; }
-  .tl-seg.idle { background: #23232a; }
+  .tl-seg.neutral { background: #3f3f4a; }
+  .tl-seg.idle { background: #b47b09; }
+  .tl-seg.gap {
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.045),
+      rgba(255, 255, 255, 0.045) 4px,
+      transparent 4px,
+      transparent 9px
+    );
+  }
+  .tl-seg.gap:hover { background: rgba(255, 255, 255, 0.1); }
+  .tl-ticks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 7px;
+    font-size: 11px;
+    color: var(--text-3);
+  }
 
   .tl-foot {
     display: flex;
@@ -1490,10 +1513,15 @@
       </div>
     </div>
     <div id="tlTrack" class="tl-track"></div>
-    <div class="tl-foot num">
+    <div id="tlTicks" class="tl-ticks num">
       <span id="tlStart">—</span>
-      <span id="tlHover" class="tl-hover">Hover any block to inspect</span>
+      <span id="tlQ1"></span>
+      <span id="tlMid"></span>
+      <span id="tlQ3"></span>
       <span id="tlEnd">—</span>
+    </div>
+    <div class="tl-foot num" style="margin-top:6px;">
+      <span id="tlHover" class="tl-hover">Hover any segment or sleep gap to inspect</span>
     </div>
   </section>
 
@@ -2021,38 +2049,85 @@
     $('kpiDistract').textContent = fmtDur(day.distracted_secs);
     $('kpiStreak').textContent = fmtDur(day.date === today ? day.current_streak_secs : day.longest_streak_secs);
 
-    // Timeline
+    // Timeline (true wall-clock scale separating Open/AFK from Laptop Asleep/Closed)
+    const blocks = (day.timeline || []).filter(b => b.duration_secs > 0 && b.category !== 'tracker_ui');
+    const track = $('tlTrack');
+    let totalSleepSecs = 0;
+
+    if (blocks.length === 0) {
+      track.innerHTML = '';
+      $('tlStart').textContent = '—';
+      $('tlQ1').textContent = '';
+      $('tlMid').textContent = '';
+      $('tlQ3').textContent = '';
+      $('tlEnd').textContent = '—';
+      $('tlHover').textContent = `No tracked activity for ${day.date === today ? 'today' : day.date} yet`;
+    } else {
+      const tMin = blocks[0].start_ts;
+      const tMax = Math.max(tMin + 1, blocks[blocks.length - 1].end_ts);
+      const span = tMax - tMin;
+
+      const segs = [];
+      for (let i = 0; i < blocks.length; i++) {
+        const b = blocks[i];
+        if (i > 0) {
+          const prevEnd = blocks[i - 1].end_ts;
+          const gapSecs = b.start_ts - prevEnd;
+          if (gapSecs >= 45) {
+            totalSleepSecs += gapSecs;
+            segs.push({
+              start_ts: prevEnd,
+              end_ts: b.start_ts,
+              duration_secs: gapSecs,
+              state: 'gap',
+              label: 'Asleep / Closed',
+            });
+          }
+        }
+        const src = b.url_domain ? prettyDomain(b.url_domain) : prettyApp(b.process_name);
+        segs.push({
+          start_ts: b.start_ts,
+          end_ts: b.end_ts,
+          duration_secs: b.duration_secs,
+          state: b.state,
+          label: b.state === 'idle' ? 'AFK (screen open)' : src,
+        });
+      }
+
+      track.innerHTML = segs.map((s, i) => {
+        const left = ((s.start_ts - tMin) / span) * 100;
+        const width = ((s.end_ts - s.start_ts) / span) * 100;
+        return `<div class="tl-seg ${s.state}" style="left:${left.toFixed(4)}%; width:${width.toFixed(4)}%" data-i="${i}"></div>`;
+      }).join('');
+      track.querySelectorAll('.tl-seg').forEach(el => {
+        el.addEventListener('mouseenter', () => {
+          const s = segs[Number(el.dataset.i)];
+          $('tlHover').textContent = `${fmtClock(s.start_ts)} – ${fmtClock(s.end_ts)} · ${s.label} (${fmtDur(s.duration_secs)})`;
+        });
+      });
+
+      $('tlStart').textContent = fmtClock(tMin);
+      $('tlEnd').textContent = fmtClock(tMax);
+      if (span >= 3600) {
+        $('tlQ1').textContent = fmtClock(Math.round(tMin + span * 0.25));
+        $('tlMid').textContent = fmtClock(Math.round(tMin + span * 0.5));
+        $('tlQ3').textContent = fmtClock(Math.round(tMin + span * 0.75));
+      } else {
+        $('tlQ1').textContent = '';
+        $('tlMid').textContent = span >= 1200 ? fmtClock(Math.round(tMin + span * 0.5)) : '';
+        $('tlQ3').textContent = '';
+      }
+      $('tlHover').textContent = 'Hover any segment or sleep gap to inspect';
+    }
+
     const totalTracked = day.study_secs + day.distracted_secs + day.neutral_secs + day.idle_secs;
     const pctOf = (v) => totalTracked > 0 ? Math.round((v / totalTracked) * 100) : 0;
     $('tlLegend').innerHTML = `
       <span class="leg-item"><span class="leg-dot s"></span> Studying ${pctOf(day.study_secs)}%</span>
       <span class="leg-item"><span class="leg-dot d"></span> Distracted ${pctOf(day.distracted_secs)}%</span>
-      <span class="leg-item"><span class="leg-dot i"></span> AFK / Other ${pctOf(day.neutral_secs + day.idle_secs)}%</span>
+      <span class="leg-item"><span class="leg-dot a"></span> AFK ${pctOf(day.idle_secs)}%</span>
+      ${totalSleepSecs >= 60 ? `<span class="leg-item"><span class="leg-dot g"></span> Asleep / Closed ${fmtDur(totalSleepSecs)}</span>` : ''}
     `;
-
-    const blocks = (day.timeline || []).filter(b => b.duration_secs > 0 && b.category !== 'tracker_ui');
-    const track = $('tlTrack');
-    if (blocks.length === 0) {
-      track.innerHTML = '';
-      $('tlStart').textContent = '—';
-      $('tlEnd').textContent = '—';
-      $('tlHover').textContent = `No tracked activity for ${day.date === today ? 'today' : day.date} yet`;
-    } else {
-      const sum = blocks.reduce((a, b) => a + b.duration_secs, 0) || 1;
-      track.innerHTML = blocks.map((b, i) =>
-        `<div class="tl-seg ${b.state}" style="width:${((b.duration_secs / sum) * 100).toFixed(4)}%" data-i="${i}"></div>`
-      ).join('');
-      track.querySelectorAll('.tl-seg').forEach(el => {
-        el.addEventListener('mouseenter', () => {
-          const b = blocks[Number(el.dataset.i)];
-          const src = b.url_domain ? prettyDomain(b.url_domain) : prettyApp(b.process_name);
-          $('tlHover').textContent = `${fmtClock(b.start_ts)} – ${fmtClock(b.end_ts)} · ${src} (${fmtDur(b.duration_secs)})`;
-        });
-      });
-      $('tlStart').textContent = fmtClock(blocks[0].start_ts);
-      $('tlEnd').textContent = fmtClock(blocks[blocks.length - 1].end_ts);
-      $('tlHover').textContent = 'Hover any segment to inspect';
-    }
 
     renderBreakdown();
 
