@@ -1,129 +1,106 @@
-<h1 align="center">Study Tracker</h1>
+<p align="center">
+  <img src="assets/studypulse.png" alt="StudyPulse icon" width="88">
+</p>
+
+<h1 align="center">StudyPulse</h1>
 
 <p align="center">
-  <b>Find out how much you <i>actually</i> studied today.</b><br>
-  A small Windows app that watches your screen and (if you want) your webcam,<br>
-  asks a vision model what you're doing, and keeps an honest tally of your day.
+  <b>A local, ultra-lightweight study tracker that actually reads what's on your screen.</b><br>
+  Written in Rust · Web-tab interface only · 0% GPU · Closes automatically 5s after you close the tab.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Lazuli05/studytracker/releases/latest/download/StudyTracker.exe"><b>⬇ Download StudyTracker.exe</b></a>
-  &nbsp;·&nbsp; Windows 10 / 11 &nbsp;·&nbsp; no install, no server, no browser
+  <a href="https://github.com/Lazuli05/studytracker/releases/latest/download/StudyPulse.exe"><b>⬇ Download StudyPulse.exe</b></a>
+  &nbsp;·&nbsp; Windows 10 / 11 &nbsp;·&nbsp; ~2.8 MB single exe &nbsp;·&nbsp; 100% local, no API keys
 </p>
 
-<img alt="The Study Tracker window: a glowing ring showing 3:20 studied today, what you're doing right now with a screenshot, today's distractions, phone time and breaks, the last 7 days, a timeline of the day and a control bar" src="docs/app.png">
+<p align="center">
+  <img src="docs/dashboard.png" alt="StudyPulse live dashboard showing the daily focus ring, live screen activity, Pomodoro timer, timeline, app breakdown, and recent activity">
+</p>
 <p align="center"><sub>Demo data.</sub></p>
 
-## Get started
+---
 
-1. **Download** [`StudyTracker.exe`](https://github.com/Lazuli05/studytracker/releases/latest/download/StudyTracker.exe) and put it anywhere, e.g. your Desktop. It's one file; there's nothing to install.
-2. **Run it.** Windows may warn that the app is from an unknown publisher, because it isn't code-signed. Click *More info → Run anyway*.
-3. **Paste your API key.** The first time it opens, Settings asks for a [Jev](https://typesafe.ai) API key from TypeSafe AI. You can change it later with the settings button at the bottom right.
-4. **Study.** Leave it running. Closing the window sends it to the system tray, where it keeps tracking.
+## Why StudyPulse?
 
-<p align="center"><img alt="Settings window with the API key field, webcam switch, study subjects, idle time and app rules" src="docs/settings.png" width="520"></p>
+Most study trackers either rely on cloud vision APIs (cost + privacy trade-offs) or blindly guess from `.exe` names (calling a YouTube lecture "distracted" or an open browser tab "studying").
 
-## Using it
+**StudyPulse** runs **100% locally in a single Rust binary** (~2.8 MB, ~16–30 MB RAM, < 0.5% CPU, **0% GPU**—never wakes up your laptop dGPU) using native Windows APIs:
 
-| | |
-|---|---|
-| **Webcam** | The **WEBCAM** button in the bottom bar (lit when on), and in the tray menu. **On:** it can tell when you're on your phone, looking away or gone. **Off:** it tracks the screen only and uses keyboard / mouse idle time to tell when you're away. The camera is released as soon as you switch it off. |
-| **Pause** | The round button in the middle of the bottom bar. Stops tracking and releases the webcam. Use it for breaks you don't want counted. |
-| **Goal** | The ring fills up as you study. Click it to change your daily goal, which defaults to 1 hour. |
-| **Other days** | Use **‹ ›** next to *Today*, or click a bar in *Last 7 days*. |
-| **Status at a glance** | The window title and tray icon show a coloured dot and today's study time, e.g. **`🟢 2:14`**. |
-| **Tray** | Right-click the dot to open, pause, switch the webcam, open Settings, or quit. |
-| **Start with Windows** | Tick it in Settings and it starts quietly in the tray when you sign in. |
+- **Web-tab-only lifecycle**: Launches on `127.0.0.1:18420` and opens a browser tab. Uses a persistent WebSocket with server-side keepalive pings so background tabs never drop while you work. Close the tab for **more than 5 seconds** and the backend flushes SQLite and exits cleanly on its own. Refresh (`Ctrl+R`) or reopen (`Ctrl+Shift+T`) within 5 seconds to reconnect seamlessly.
+- **Fullscreen multi-window awareness**: Captures the full active monitor (cropping top browser tab bars so inactive tabs never leak) and inspects all unoccluded visible windows in Z-order (`EnumWindows` + `DwmGetWindowAttribute`).
+  - `distracted + studying` → **Distracted**
+  - `distracted + neutral` → **Distracted**
+  - `studying + neutral` → **Studying**
+- **Native Windows OCR + Fast Local CV**:
+  - Reads browser URLs via **Windows UI Automation (`IUIAutomation`)** across Firefox, Chrome, Edge, Brave, Arc, Opera, and Vivaldi.
+  - Uses built-in **Windows.Media.Ocr** (~15–40 ms on CPU) gated by a `64×36` perceptual thumbnail diff so static PDFs/notes use ~0% CPU.
+  - Runs fast pure-Rust visual layout analysis (color saturation, bimodal document contrast, axis-aligned edges, central motion) alongside universal PC game install-path detection (`Steam`, `Epic Games`, `Riot`, `XboxGames`, `GOG`, etc.).
+- **User-driven overrides**: General-purpose out of the box—one click on **Studying** / **Distraction** pins any app or website (`Claude Desktop` vs `Claude (Web)`, `youtube.com`, `BeamNG.drive`, etc.) and **retroactively updates** all matching sessions from your day immediately.
+- **Honest 4-minute mouse-idle AFK**: Explicitly tracks mouse movement and clicks; crossing 4 minutes of inactivity marks you **AFK** and retroactively converts the preceding 4-minute inactive stretch so walking away never adds fake study time.
+- **Built-in Pomodoro Timer**: `15/3`, `25/5`, and `50/10` presets synced in the Rust backend. During **Break** minutes, distractions automatically count as **Neutral** so you can browse freely without tanking your Focus Score.
+- **Guided "Focus Reset" Protocol**: Click **Focus Reset** when you've been scrolling Reels/Shorts and can't hold attention for 30 seconds. Walks you through a ~3-minute, 5-step protocol grounded in peer-reviewed research, then drops you straight into a Focus Pomodoro.
 
-## What it tracks
+<p align="center">
+  <img src="docs/focus-reset.png" alt="Focus Reset guided protocol showing cyclic physiological sighs with animated breathing halo" width="49%">
+  <img src="docs/settings.png" alt="Clean Settings sheet with daily goal presets, custom topics, app/site overrides, and preferences" width="49%">
+</p>
 
-| | Label | Counted when |
-|---|---|---|
-| 🟦 | **Studying** | Study material is on screen and you're paying attention |
-| 🟧 | **Distracted** | Social media, videos, games and other off-task apps or sites are on screen |
-| 🟩 | **On phone** | The webcam sees you on your phone, *or* you're at the desk but haven't touched the keyboard or mouse for 4 minutes |
-| 🟨 | **Away from desk** | Nobody in front of the webcam (or, with the webcam off, no input for 4 minutes) |
-| 🟪 | **Looking away** | At the desk but turned away, talking, or resting your head |
-| ⬜ | **Other / idle** | Desktop, file explorer, settings and similar |
+### Focus Reset Protocol (Research Basis)
+1. **Clear the Loop** — Put your phone out of arm's reach and close feed tabs (*Ward et al., 2017, J. Assoc. Consumer Research* — even a silent phone on your desk measurably reduces working memory capacity).
+2. **6 Cyclic Physiological Sighs (60s)** — Double nasal inhale + long slow exhale to engage vagal braking and rapidly lower autonomic arousal (*Balban, Huberman & Spiegel, 2023, Cell Reports Medicine*).
+3. **Sensory Buffer (45s)** — Eyes-closed, zero-stimulation pause with a soft completion chime to clear attention residue (*Leroy, 2009*; *Kaplan Attention Restoration Theory*).
+4. **Quiet-Eye Visual Anchor (45s)** — Steady gaze fixation on a calm center dot to settle rapid "scan-and-shift" eye movements and lock top-down fronto-parietal attention (*Vickers, 1996–2016*).
+5. **Implementation Intention** — Name one concrete 2-minute first step and launch a Focus block (*Gollwitzer, 1999, American Psychologist*).
 
-It also counts **phone pickups**, **times you left the desk** and **times you looked away for a minute or more**, and lists the apps that distracted you most.
+---
 
-You decide what "studying" means. Describe your subjects in Settings, and pin apps that should always count one way, e.g. `Anki.exe` as studying or `Discord.exe` as distracted.
-
-## How it works
+## How It Works
 
 ```mermaid
-flowchart TD
-    A[Sample every 5 s] --> B{Changed?}
-    B -- no --> C[Reuse last answer]
-    B -- yes --> D[Ask Jev]
-    C --> E[Label the sample]
-    D --> E
-    E --> F[(Local history)]
-    F --> G[App window]
+flowchart LR
+    A[Every 3s Tick] --> B[Visible Windows + Browser URLs]
+    B --> C[Fullscreen Capture + 64x36 Diff]
+    C -- static --> D[Reuse Cached OCR]
+    C -- changed --> E[Windows.Media.Ocr + Local CV]
+    D --> F[Combine: Distracted > Studying > Neutral]
+    E --> F
+    F --> G[(Local SQLite)]
+    G --> H[WebSocket -> Browser Tab]
 ```
 
-- **Sample:** every 5 seconds the app takes tiny 96×54 grayscale thumbnails of the screen and webcam. This happens locally and costs nothing.
-- **Changed?** A check is triggered by a window switch, mouse movement, a change on screen, head movement, or a 90-second heartbeat. While you read a static page it barely calls Jev at all.
-- **Ask Jev:** sends an 800 px screenshot, a 400 px webcam frame and the name of the focused window / browser tab. Jev answers *studying · distracted · neutral* for the screen and *attentive · phone · looking away · away* for the webcam. Click **How Jev classified it** in the live view to see the confidence of each answer.
-- **Answers are combined by priority:** away › on phone › distracted › looking away › studying › other.
-- **Idle at the desk counts as phone.** If the webcam sees you but there's been no input for 4 minutes, the whole idle stretch becomes phone time. Apps you marked as *always studying* are exempt, so add your lecture-video player or e-reader there if you study hands-off.
+## Quick Start
 
-## Privacy
+### Option 1 — Portable single `.exe` (no install)
+1. Download [`StudyPulse.exe`](https://github.com/Lazuli05/studytracker/releases/latest/download/StudyPulse.exe) and place it in any folder.
+2. Run it—your browser opens `http://127.0.0.1:18420/`. History is stored beside the exe in `data/studypulse.db`.
+3. Close the browser tab for > 5 seconds whenever you're done and `StudyPulse.exe` exits automatically.
 
-- Images go to the Jev API **only when something changes**, and are **never written to disk**. The latest pair is kept in memory for the live view and dropped when you pause.
-- Your API key, settings and history stay on your PC in `%APPDATA%\StudyTracker`. **Settings → Open data folder** takes you there; delete the folder to wipe everything.
-- The app opens no ports and talks to nothing but the Jev API.
+### Option 2 — Install as a Windows App (Start Menu + Desktop + Installed Apps)
+Clone the repo and run `install.bat` (requires [Rust](https://rustup.rs/), no admin privileges required):
 
-## Cost
-
-Jev bills images as input tokens at about **$0.042 per million**. One check is about 5.5k tokens with the webcam and 3.7k without, so roughly **$0.0002 per check**. Even if something changed every 5 seconds all hour, that's about **$0.17 per hour**; real use is lower. The bottom of the window shows the day's estimated spend.
-
-It stays cheap because each image is referenced in only one question (Jev bills an image again for every question that mentions it), and because the window and tab name are sent as text, so the screenshot can stay small.
-
-## Build it yourself
-
-You need Python 3.10+.
-
-```bat
+```powershell
 git clone https://github.com/Lazuli05/studytracker.git
 cd studytracker
-build.bat
+.\install.bat
 ```
 
-That produces `dist\StudyTracker.exe`. To run from source instead: `pip install -r requirements.txt`, then `python app.py`.
+This builds the release binary with embedded app icon, installs to `%LOCALAPPDATA%\StudyPulse\StudyPulse.exe`, adds Start Menu & Desktop shortcuts, and registers **StudyPulse** in **Windows Settings → Apps → Installed apps** (with a one-click uninstaller).
 
-| File | What it is |
-|---|---|
-| `app.py` | The window, charts, tray icon and Settings (PySide6) |
-| `core.py` | Capture loop, change detection, Jev calls and SQLite history |
-| `build.bat` | Builds the single-file exe with PyInstaller |
-| `assets/icon.ico` | App icon, generated by `tools/make_icon.py` |
-| `assets/fonts/` | [Michroma](https://fonts.google.com/specimen/Michroma) and [Exo 2](https://fonts.google.com/specimen/Exo+2), both under the SIL Open Font License |
+### Option 3 — Build from source
+```powershell
+cargo test
+cargo build --release
+.\target\release\StudyPulse.exe
+```
 
-<details>
-<summary><b>Advanced settings</b></summary>
+## CLI Options
+- `--port 18420` — preferred localhost port (falls back to a free port if occupied)
+- `--no-open` — start backend without launching the browser
+- `--no-auto-shutdown` — keep running even after closing all dashboard tabs
+- `--db <path>` — override SQLite database location
 
-`%APPDATA%\StudyTracker\config.json` holds only what you changed. Add any of these keys to fine-tune, then restart the app:
-
-| Setting | Default | What it does |
-|---|---|---|
-| `tick_seconds` | `5` | How often to sample |
-| `heartbeat_seconds` | `90` | Re-check even if nothing changed |
-| `screen_change_fraction` / `webcam_change_fraction` | `0.004` / `0.02` | How much of a thumbnail must change to trigger a check |
-| `mouse_move_pixels` | `40` | Mouse movement that triggers a check |
-| `input_idle_away_seconds` | `240` | Webcam off: no input for this long → away |
-| `screen_image_max_side` / `webcam_image_max_side` | `800` / `400` | Image size sent to Jev (it rejects images under about 300 px on a side) |
-| `left_desk_min_seconds` / `looked_away_min_seconds` / `phone_min_seconds` | `30` / `60` / `10` | How long an episode must last to be counted |
-
-The `JEV_API_KEY` environment variable, if set, overrides the key from Settings.
-</details>
-
-## Limitations
-
-- **Windows only.** It reads the focused window through the Win32 API.
-- **One monitor.** Only the monitor your mouse is on is captured.
-- **Experimental image input.** Jev's image input is marked experimental by TypeSafe.
-- **Webcam hiccups.** A completely black frame (lens covered, camera busy in another app, lights off) is treated as "no webcam" for that sample.
-- **Sleep isn't counted.** Time while the PC is asleep or locked isn't tracked.
-- **Unsigned exe.** SmartScreen may warn the first time you run it. You can build it yourself from source if you prefer.
+## Privacy
+- **100% offline & local**: Binds strictly to `127.0.0.1` and makes zero outbound network requests.
+- **No screenshots on disk**: Screen captures live briefly in memory for OCR/CV and the live preview, and are immediately cleared when paused.
+- **Portable SQLite database**: Export any day as CSV from Settings, or delete `data/studypulse.db` to wipe everything.

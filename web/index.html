@@ -1,0 +1,2629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StudyPulse</title>
+<link id="favicon" rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%231ed760'/></svg>" />
+<style>
+  :root {
+    --bg: #08080a;
+    --surface: #131317;
+    --surface-2: #1b1b21;
+    --surface-hover: #23232b;
+    --hairline: rgba(255, 255, 255, 0.07);
+    --hairline-strong: rgba(255, 255, 255, 0.14);
+    --text: #f5f5f7;
+    --text-2: #a1a1aa;
+    --text-3: #63636e;
+
+    --green: #1ed760;
+    --green-soft: rgba(30, 215, 96, 0.14);
+    --coral: #ff5c5c;
+    --coral-soft: rgba(255, 92, 92, 0.15);
+    --amber: #ff9f0a;
+    --blue: #0a84ff;
+    --cyan: #5ac8fa;
+    --purple: #bf5af2;
+    --gray-seg: #2c2c34;
+
+    --ambient: rgba(30, 215, 96, 0.11);
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    --radius-xl: 24px;
+    --radius-lg: 18px;
+    --radius-md: 12px;
+    --radius-pill: 999px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.45;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04";
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(900px 480px at 72% -10%, var(--ambient), transparent 65%),
+      radial-gradient(640px 420px at 18% 0%, rgba(255, 255, 255, 0.03), transparent 60%);
+    transition: background 0.6s ease;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 24px 28px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ── Top Navigation Bar (Minimal Apple/Spotify) ─────────────────── */
+  .nav {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 4px 2px 6px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-orb {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 14px rgba(30, 215, 96, 0.55);
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+  .brand-name {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  .date-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-pill);
+    padding: 3px;
+  }
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .icon-btn:hover { background: var(--surface-hover); color: var(--text); }
+  .date-text {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    padding: 0 14px;
+    min-width: 96px;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .nav-right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .pill-btn {
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+    color: var(--text);
+    height: 36px;
+    padding: 0 16px;
+    border-radius: var(--radius-pill);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: background 0.15s, transform 0.1s, border-color 0.15s;
+  }
+  .pill-btn:hover { background: var(--surface-hover); border-color: var(--hairline-strong); }
+  .pill-btn:active { transform: scale(0.97); }
+  .pill-btn.resume {
+    background: var(--green);
+    border-color: transparent;
+    color: #05120a;
+  }
+  .pill-btn.resume:hover { background: #26e46a; }
+  .pill-btn.reset-cta {
+    background: linear-gradient(135deg, rgba(90, 200, 250, 0.14), rgba(30, 215, 96, 0.14));
+    border-color: rgba(90, 200, 250, 0.3);
+    color: #d8f5ff;
+  }
+  .pill-btn.reset-cta:hover {
+    background: linear-gradient(135deg, rgba(90, 200, 250, 0.22), rgba(30, 215, 96, 0.22));
+    border-color: rgba(90, 200, 250, 0.5);
+  }
+
+  /* ── Pomodoro Strip (Apple / Spotify Media Bar) ─────────────────── */
+  .pomo-card {
+    position: relative;
+    overflow: hidden;
+    padding: 16px 24px 19px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  .pomo-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .pomo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .pomo-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
+  .pomo-badge.focus { background: var(--green-soft); color: var(--green); }
+  .pomo-badge.focus .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .pomo-badge.rest { background: rgba(90, 200, 250, 0.15); color: var(--cyan); }
+  .pomo-badge.rest .dot { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+  .pomo-clock {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    min-width: 82px;
+  }
+  .pomo-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .pomo-goal {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 340px;
+  }
+  .pomo-sub {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .pomo-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .pomo-play {
+    border: none;
+    background: var(--green);
+    color: #05120a;
+    height: 36px;
+    padding: 0 18px;
+    border-radius: var(--radius-pill);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .pomo-play:hover { background: #26e46a; }
+  .pomo-play:active { transform: scale(0.97); }
+  .pomo-play.rest-mode { background: var(--cyan); color: #04131c; }
+  .pomo-play.rest-mode:hover { background: #7dd5fc; }
+  .pomo-play.is-running { background: var(--surface-2); color: var(--text); border: 1px solid var(--hairline-strong); }
+  .pomo-play.is-running:hover { background: var(--surface-hover); }
+
+  .pomo-bar-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .pomo-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--green), var(--cyan));
+    transition: width 0.4s linear;
+  }
+  .pomo-bar-fill.rest { background: var(--cyan); }
+
+  /* ── Guided Reset & Lock In Experience (Apple Mindfulness) ──────── */
+  .reset-sheet {
+    width: 100%;
+    max-width: 560px;
+    background: #101014;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 28px;
+    padding: 28px 30px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    box-shadow: 0 32px 96px rgba(0, 0, 0, 0.78);
+    transform: translateY(10px) scale(0.98);
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sheet-bg.open .reset-sheet { transform: translateY(0) scale(1); }
+
+  .step-dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .step-dot {
+    height: 5px;
+    flex: 1;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.1);
+    transition: background 0.3s;
+  }
+  .step-dot.done { background: var(--green); }
+  .step-dot.active { background: var(--cyan); }
+
+  .reset-stage {
+    min-height: 290px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 16px;
+  }
+  .reset-kicker {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--cyan);
+  }
+  .reset-h2 {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+  .reset-desc {
+    font-size: 14px;
+    color: var(--text-2);
+    max-width: 430px;
+    line-height: 1.5;
+  }
+  .reset-cite {
+    font-size: 11.5px;
+    color: var(--text-3);
+    max-width: 440px;
+    line-height: 1.45;
+  }
+
+  .check-list {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+    margin-top: 4px;
+  }
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 15px;
+    border-radius: var(--radius-md);
+    background: #17171d;
+    border: 1px solid var(--hairline);
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: border-color 0.15s, background 0.15s;
+    user-select: none;
+  }
+  .check-item:hover { background: #1d1d25; }
+  .check-item.checked { border-color: rgba(30, 215, 96, 0.45); background: rgba(30, 215, 96, 0.08); }
+  .check-box {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--text-3);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: #05120a;
+    transition: all 0.15s;
+  }
+  .check-item.checked .check-box { background: var(--green); border-color: var(--green); }
+
+  /* Breathing Halo (Cyclic Sighing) */
+  .breath-arena {
+    position: relative;
+    width: 170px;
+    height: 170px;
+    display: grid;
+    place-items: center;
+    margin: 4px 0;
+  }
+  .breath-halo {
+    position: absolute;
+    width: 156px;
+    height: 156px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(90, 200, 250, 0.35), rgba(30, 215, 96, 0.12) 65%, transparent 75%);
+    border: 1.5px solid rgba(90, 200, 250, 0.45);
+    transform: scale(0.65);
+    transition: transform 2.4s cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  .breath-phase {
+    position: relative;
+    z-index: 2;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .breath-timer {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-2);
+  }
+
+  /* Quiet-Eye Visual Fixation Target */
+  .fixation-arena {
+    width: 100%;
+    max-width: 400px;
+    height: 170px;
+    border-radius: var(--radius-lg);
+    background: #060608;
+    border: 1px solid var(--hairline);
+    display: grid;
+    place-items: center;
+    position: relative;
+  }
+  .fixation-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #e6fbff;
+    box-shadow: 0 0 0 6px rgba(90, 200, 250, 0.14), 0 0 22px rgba(90, 200, 250, 0.65);
+  }
+  .fixation-count {
+    position: absolute;
+    bottom: 10px;
+    right: 14px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  .buffer-clock {
+    font-size: 46px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    color: var(--text);
+    opacity: 0.9;
+  }
+
+  .reset-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .circle-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+    color: var(--text-2);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, transform 0.1s;
+  }
+  .circle-btn:hover { background: var(--surface-hover); color: var(--text); }
+  .circle-btn:active { transform: scale(0.96); }
+  .circle-btn svg, .icon-btn svg { pointer-events: none; }
+
+  /* ── Cards ──────────────────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-xl);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    padding: 24px 26px;
+    min-width: 0;
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: 330px minmax(0, 1fr);
+    gap: 20px;
+  }
+  .bottom-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 20px;
+  }
+  @media (max-width: 900px) {
+    .hero, .bottom-grid { grid-template-columns: 1fr; }
+    .nav { grid-template-columns: auto 1fr auto; }
+  }
+
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-3);
+    letter-spacing: 0.01em;
+  }
+
+  /* ── Focus Ring Card (Apple Fitness) ────────────────────────────── */
+  .ring-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .ring-head {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .goal-pct {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--green);
+  }
+  .ring-dial {
+    position: relative;
+    width: 186px;
+    height: 186px;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+  }
+  .ring-dial:hover { transform: scale(1.02); }
+  .ring-dial svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .ring-big {
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+  }
+  .ring-sub {
+    font-size: 12.5px;
+    color: var(--text-2);
+    margin-top: 4px;
+  }
+
+  .stat-strip {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: 1px solid var(--hairline);
+    padding-top: 16px;
+    text-align: center;
+  }
+  .stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    position: relative;
+  }
+  .stat-item + .stat-item::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 1px;
+    background: var(--hairline);
+  }
+  .stat-val {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .stat-val.green { color: var(--green); }
+  .stat-val.coral { color: var(--coral); }
+  .stat-lbl { font-size: 11.5px; color: var(--text-3); font-weight: 500; }
+
+  /* ── Now Playing / Right Now Card (Spotify) ─────────────────────── */
+  .now-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .now-card::before {
+    content: "";
+    position: absolute;
+    top: -80px;
+    right: -60px;
+    width: 320px;
+    height: 260px;
+    background: radial-gradient(circle, var(--ambient), transparent 70%);
+    pointer-events: none;
+    transition: background 0.5s ease;
+  }
+  .now-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 5px 12px 5px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+  }
+  .status-chip .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .status-chip.studying { background: var(--green-soft); color: var(--green); }
+  .status-chip.studying .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .status-chip.distracted { background: var(--coral-soft); color: var(--coral); }
+  .status-chip.distracted .dot { background: var(--coral); box-shadow: 0 0 8px var(--coral); }
+  .status-chip.neutral { background: rgba(255,255,255,0.06); color: var(--text-2); }
+  .status-chip.neutral .dot { background: var(--text-3); }
+  .status-chip.idle { background: rgba(255, 159, 10, 0.14); color: var(--amber); }
+  .status-chip.idle .dot { background: var(--amber); }
+
+  .topic-tag {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-2);
+  }
+
+  .now-body {
+    display: grid;
+    grid-template-columns: 1fr 228px;
+    gap: 20px;
+    align-items: center;
+  }
+  @media (max-width: 640px) {
+    .now-body { grid-template-columns: 1fr; }
+  }
+  .now-info {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .now-title {
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .now-sub {
+    font-size: 14px;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Simple 2-way Segmented Override Control */
+  .override-wrap {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .override-caption {
+    font-size: 11.5px;
+    color: var(--text-3);
+  }
+  .seg-control {
+    display: inline-flex;
+    align-items: center;
+    background: var(--bg);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-pill);
+    padding: 3px;
+    gap: 2px;
+    width: fit-content;
+    flex-shrink: 0;
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 13px;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.16s, color 0.16s;
+  }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn.active { background: var(--surface-2); color: var(--text); }
+  .seg-btn.active-study { background: var(--green-soft); color: var(--green); }
+  .seg-btn.active-distract { background: var(--coral-soft); color: var(--coral); }
+
+  /* Screen Preview Frame */
+  .preview-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: #0d0d11;
+    border: 1px solid var(--hairline);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .preview-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+  .preview-frame.has-img img { display: block; }
+  .preview-placeholder {
+    font-size: 12px;
+    color: var(--text-3);
+    text-align: center;
+    padding: 12px;
+  }
+  .preview-frame.has-img .preview-placeholder { display: none; }
+  .preview-badge {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.85);
+    background: rgba(8, 8, 10, 0.68);
+    backdrop-filter: blur(8px);
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  /* Collapsible "Why?" Details */
+  .why-toggle {
+    background: none;
+    border: none;
+    color: var(--text-3);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0;
+    width: fit-content;
+    transition: color 0.15s;
+  }
+  .why-toggle:hover { color: var(--text-2); }
+  .why-panel {
+    display: none;
+    margin-top: 10px;
+    padding: 12px 14px;
+    background: var(--bg);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+    font-size: 12.5px;
+    color: var(--text-2);
+    flex-direction: column;
+    gap: 8px;
+  }
+  .why-panel.open { display: flex; }
+  .why-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .why-chip {
+    font-size: 11.5px;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    color: var(--text-2);
+  }
+  .why-chip.pos { background: var(--green-soft); color: #86efac; }
+  .why-chip.neg { background: var(--coral-soft); color: #fca5a5; }
+  .why-ocr {
+    font-size: 11.5px;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Timeline Card (Apple Screen Time) ──────────────────────────── */
+  .tl-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .section-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .tl-legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+  .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .leg-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .leg-dot.s { background: var(--green); }
+  .leg-dot.d { background: var(--coral); }
+  .leg-dot.i { background: var(--gray-seg); }
+
+  .tl-track {
+    height: 22px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    overflow: hidden;
+    display: flex;
+    gap: 1px;
+  }
+  .tl-seg {
+    height: 100%;
+    min-width: 2px;
+    cursor: pointer;
+    transition: opacity 0.12s, filter 0.12s;
+  }
+  .tl-seg:hover { filter: brightness(1.22); }
+  .tl-seg.studying { background: var(--green); }
+  .tl-seg.distracted { background: var(--coral); }
+  .tl-seg.neutral { background: #3a3a46; }
+  .tl-seg.idle { background: #23232a; }
+
+  .tl-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-3);
+    gap: 12px;
+  }
+  .tl-hover {
+    color: var(--text-2);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Breakdown & Activity Cards ─────────────────────────────────── */
+  .card-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .app-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .app-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 8px 10px;
+    margin: 0 -10px;
+    border-radius: var(--radius-md);
+    transition: background 0.15s;
+  }
+  .app-row:hover { background: rgba(255, 255, 255, 0.03); }
+  .app-left {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .app-name-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .app-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    min-width: 0;
+  }
+  .app-title span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app-dur {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-2);
+    flex-shrink: 0;
+  }
+  .bar-bg {
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .bar-val {
+    height: 100%;
+    border-radius: var(--radius-pill);
+    transition: width 0.35s ease;
+  }
+
+  .flip-btn {
+    flex-shrink: 0;
+    border: 1px solid var(--hairline);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .flip-btn:hover { background: var(--surface-hover); color: var(--text); border-color: var(--hairline-strong); }
+  .flip-btn.to-dist:hover { background: var(--coral-soft); color: var(--coral); border-color: rgba(255, 92, 92, 0.35); }
+  .flip-btn.to-study:hover { background: var(--green-soft); color: var(--green); border-color: rgba(30, 215, 96, 0.35); }
+
+  /* 7-Day Chart */
+  .week-wrap {
+    position: relative;
+    padding-top: 8px;
+  }
+  .week-summary {
+    font-size: 13px;
+    color: var(--text-2);
+    margin-bottom: 16px;
+  }
+  .week-summary b { color: var(--text); }
+  .week-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 10px;
+    height: 170px;
+    align-items: end;
+  }
+  .week-day {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 6px 4px;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .week-day:hover { background: rgba(255, 255, 255, 0.04); }
+  .week-day.selected { background: rgba(255, 255, 255, 0.07); }
+  .week-bar-col {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+  }
+  .w-bar {
+    width: 14px;
+    border-radius: var(--radius-pill);
+    min-height: 5px;
+    transition: height 0.35s ease;
+  }
+  .w-bar.s { background: linear-gradient(180deg, #2be46e, #15a34a); }
+  .w-bar.d { background: linear-gradient(180deg, #ff7070, #d94646); opacity: 0.85; }
+  .w-day-lbl { font-size: 12px; font-weight: 600; color: var(--text-2); }
+  .w-day-val { font-size: 11px; color: var(--text-3); }
+
+  /* Recent Activity Feed */
+  .feed-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 295px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .feed-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 10px;
+    margin: 0 -4px;
+    border-radius: var(--radius-md);
+    transition: background 0.14s;
+  }
+  .feed-row:hover { background: rgba(255, 255, 255, 0.035); }
+  .feed-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .feed-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .feed-dot.studying { background: var(--green); }
+  .feed-dot.distracted { background: var(--coral); }
+  .feed-dot.neutral { background: #52525b; }
+  .feed-dot.idle { background: var(--amber); }
+  .feed-text { min-width: 0; }
+  .feed-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .feed-meta {
+    font-size: 12px;
+    color: var(--text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .feed-dur {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-2);
+    flex-shrink: 0;
+  }
+
+  .empty {
+    padding: 28px 12px;
+    text-align: center;
+    color: var(--text-3);
+    font-size: 13px;
+  }
+
+  /* Quiet Footer */
+  .quiet-foot {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-3);
+    padding-top: 4px;
+  }
+  .quiet-foot.offline { color: var(--coral); }
+
+  /* ── Apple macOS Settings Sheet ─────────────────────────────────── */
+  .sheet-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(14px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.18s ease, visibility 0.18s ease;
+  }
+  .sheet-bg.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .sheet {
+    width: 100%;
+    max-width: 520px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: #16161b;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 24px;
+    padding: 24px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+    transform: translateY(8px) scale(0.98);
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sheet-bg.open .sheet {
+    transform: translateY(0) scale(1);
+  }
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sheet-title { font-size: 19px; font-weight: 700; letter-spacing: -0.025em; }
+
+  .set-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .set-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .set-help {
+    font-size: 12px;
+    color: var(--text-3);
+    margin-top: -6px;
+  }
+
+  .preset-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .preset-btn {
+    border: 1px solid var(--hairline);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .preset-btn:hover { color: var(--text); border-color: var(--hairline-strong); }
+  .preset-btn.active { background: var(--green); color: #05120a; border-color: transparent; }
+
+  .clean-input, .clean-select {
+    width: 100%;
+    background: #0d0d11;
+    border: 1px solid var(--hairline);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13.5px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    transition: border-color 0.15s;
+  }
+  .clean-input:focus, .clean-select:focus {
+    outline: none;
+    border-color: var(--green);
+  }
+
+  .add-rule-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .add-rule-bar input { flex: 1; min-width: 160px; }
+
+  .chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .rule-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 5px 10px 5px 12px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    border: 1px solid var(--hairline);
+  }
+  .rule-chip.studying { border-color: rgba(30, 215, 96, 0.3); color: #bbf7d0; }
+  .rule-chip.distracted { border-color: rgba(255, 92, 92, 0.35); color: #fecaca; }
+  .rule-chip button {
+    background: none;
+    border: none;
+    color: var(--text-3);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+  }
+  .rule-chip button:hover { color: var(--text); }
+
+  .pref-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    background: #0d0d11;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
+  }
+  .pref-row span { font-size: 13.5px; font-weight: 500; }
+
+  /* Apple Switch */
+  .switch {
+    position: relative;
+    width: 44px;
+    height: 26px;
+    flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: #2c2c34;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    top: 3px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.2s;
+  }
+  .switch input:checked + .slider { background: var(--green); }
+  .switch input:checked + .slider::before { transform: translateX(18px); }
+
+  .sheet-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--hairline);
+  }
+  .text-link {
+    background: none;
+    border: none;
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .text-link:hover { color: var(--text); }
+  .text-link.danger { color: var(--coral); }
+
+  .primary-btn {
+    border: none;
+    background: var(--green);
+    color: #05120a;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 9px 22px;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .primary-btn:hover { background: #26e46a; }
+  .primary-btn:active { transform: scale(0.97); }
+
+  /* Floating Apple Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translate(-50%, 14px);
+    background: rgba(28, 28, 34, 0.94);
+    backdrop-filter: blur(12px);
+    color: var(--text);
+    border: 1px solid var(--hairline-strong);
+    padding: 10px 18px;
+    border-radius: var(--radius-pill);
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 200;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* Subtle dark scrollbars */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 99px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Minimal Nav -->
+  <header class="nav">
+    <div class="brand">
+      <div id="brandOrb" class="brand-orb"></div>
+      <span class="brand-name">StudyPulse</span>
+    </div>
+
+    <div class="date-pill">
+      <button id="prevDayBtn" class="icon-btn" aria-label="Previous day">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div id="dateLabel" class="date-text" title="Jump to Today">Today</div>
+      <button id="nextDayBtn" class="icon-btn" aria-label="Next day">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+    </div>
+
+    <div class="nav-right">
+      <button id="resetLockBtn" class="pill-btn reset-cta" title="Science-backed 3-minute reset when you can't focus after Reels">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+        Focus Reset
+      </button>
+      <button id="pauseBtn" class="pill-btn">Pause</button>
+      <button id="settingsBtn" class="circle-btn" aria-label="Settings" title="Settings">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Hero: Apple Fitness Ring + Spotify Now Playing -->
+  <section class="hero">
+    <div class="card ring-card">
+      <div class="ring-head">
+        <span class="eyebrow">Studied Today</span>
+        <span id="goalPct" class="goal-pct num">0%</span>
+      </div>
+
+      <div id="ringDial" class="ring-dial" title="Click to change daily goal">
+        <svg viewBox="0 0 160 160">
+          <defs>
+            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#1ed760" />
+              <stop offset="100%" stop-color="#38bdf8" />
+            </linearGradient>
+          </defs>
+          <circle cx="80" cy="80" r="66" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="13" />
+          <circle id="ringArc" cx="80" cy="80" r="66" fill="none" stroke="url(#ringGrad)" stroke-width="13"
+                  stroke-linecap="round" stroke-dasharray="414.69" stroke-dashoffset="414.69"
+                  style="filter: drop-shadow(0 0 10px rgba(30,215,96,0.35)); transition: stroke-dashoffset 0.5s ease;" />
+        </svg>
+        <div class="ring-center">
+          <div id="ringTime" class="ring-big num">0m</div>
+          <div id="ringGoal" class="ring-sub num">of 3h goal</div>
+        </div>
+      </div>
+
+      <div class="stat-strip">
+        <div class="stat-item">
+          <div id="kpiFocus" class="stat-val green num">100%</div>
+          <div class="stat-lbl">Focus</div>
+        </div>
+        <div class="stat-item">
+          <div id="kpiDistract" class="stat-val coral num">0m</div>
+          <div class="stat-lbl">Distracted</div>
+        </div>
+        <div class="stat-item">
+          <div id="kpiStreak" class="stat-val num">0m</div>
+          <div class="stat-lbl">Streak</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card now-card">
+      <div class="now-top">
+        <div id="statusChip" class="status-chip neutral">
+          <span class="dot"></span>
+          <span id="statusText">Ready</span>
+        </div>
+        <span id="topicTag" class="topic-tag">Waiting for activity</span>
+      </div>
+
+      <div class="now-body">
+        <div class="now-info">
+          <div id="nowTitle" class="now-title">Switch to your work to start tracking</div>
+          <div id="nowSub" class="now-sub">StudyPulse stays quiet in the background while this tab is open.</div>
+
+          <div id="overrideWrap" class="override-wrap">
+            <span id="overrideCaption" class="override-caption">Always count this app as</span>
+            <div class="seg-control">
+              <button id="btnMarkStudy" class="seg-btn">Studying</button>
+              <button id="btnMarkDistract" class="seg-btn">Distraction</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="previewFrame" class="preview-frame">
+          <img id="previewImg" alt="Live screen preview" />
+          <div id="previewPlaceholder" class="preview-placeholder">Screen preview appears when you switch apps</div>
+          <span class="preview-badge">Screen</span>
+        </div>
+      </div>
+
+      <div>
+        <button id="whyToggle" class="why-toggle">
+          <span id="whyArrow">▸</span> Why was this classified?
+        </button>
+        <div id="whyPanel" class="why-panel">
+          <div id="whyReasons" class="why-reasons"></div>
+          <div id="whyOcr" class="why-ocr"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pomodoro Timer Strip -->
+  <section class="card pomo-card">
+    <div class="pomo-left">
+      <div id="pomoBadge" class="pomo-badge">
+        <span class="dot"></span>
+        <span id="pomoPhaseLabel">Pomodoro</span>
+      </div>
+      <div id="pomoClock" class="pomo-clock num">25:00</div>
+      <div class="pomo-meta">
+        <div id="pomoGoalText" class="pomo-goal">Focus block · distractions neutral on break</div>
+        <div id="pomoSubText" class="pomo-sub num">0 sessions completed today</div>
+      </div>
+    </div>
+
+    <div class="pomo-right">
+      <div class="seg-control" id="pomoPresets">
+        <button class="seg-btn" data-f="15" data-r="3">15/3</button>
+        <button class="seg-btn active" data-f="25" data-r="5">25/5</button>
+        <button class="seg-btn" data-f="50" data-r="10">50/10</button>
+      </div>
+      <button id="pomoPlayBtn" class="pomo-play">Start Focus</button>
+      <button id="pomoSkipBtn" class="circle-btn" title="Skip to break / next phase" aria-label="Skip phase">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+      </button>
+      <button id="pomoResetBtn" class="circle-btn" title="Reset timer" aria-label="Reset timer">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+    </div>
+
+    <div class="pomo-bar-track"><div id="pomoBarFill" class="pomo-bar-fill"></div></div>
+  </section>
+
+  <!-- Timeline (Apple Screen Time) -->
+  <section class="card">
+    <div class="tl-head">
+      <span class="section-title">Timeline</span>
+      <div id="tlLegend" class="tl-legend num">
+        <span class="leg-item"><span class="leg-dot s"></span> Studying 0%</span>
+        <span class="leg-item"><span class="leg-dot d"></span> Distracted 0%</span>
+        <span class="leg-item"><span class="leg-dot i"></span> Away 0%</span>
+      </div>
+    </div>
+    <div id="tlTrack" class="tl-track"></div>
+    <div class="tl-foot num">
+      <span id="tlStart">—</span>
+      <span id="tlHover" class="tl-hover">Hover any block to inspect</span>
+      <span id="tlEnd">—</span>
+    </div>
+  </section>
+
+  <!-- Breakdown (Segmented Apps / Subjects / 7 Days) + Recent Activity -->
+  <section class="bottom-grid">
+    <div class="card">
+      <div class="card-header-row">
+        <span class="section-title">Breakdown</span>
+        <div class="seg-control" id="breakdownTabs">
+          <button class="seg-btn active" data-tab="apps">Apps</button>
+          <button class="seg-btn" data-tab="subjects">Subjects</button>
+          <button class="seg-btn" data-tab="week">7 Days</button>
+        </div>
+      </div>
+      <div id="breakdownBody"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header-row">
+        <span class="section-title">Recent Activity</span>
+        <span id="recentCount" class="eyebrow num">Today</span>
+      </div>
+      <div id="feedList" class="feed-list">
+        <div class="empty">No activity yet today.</div>
+      </div>
+    </div>
+  </section>
+
+  <footer id="quietFoot" class="quiet-foot num">
+    Local only · 0% GPU · Closes automatically 5s after closing this tab
+  </footer>
+</div>
+
+<!-- Simplified Apple-Style Settings Sheet -->
+<div id="settingsBg" class="sheet-bg" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <span id="settingsTitle" class="sheet-title">Settings</span>
+      <button id="closeSettingsBtn" class="icon-btn" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="set-group">
+      <div class="set-label">Daily Study Goal</div>
+      <div class="preset-row" id="goalPresets">
+        <button class="preset-btn" data-mins="60">1h</button>
+        <button class="preset-btn" data-mins="120">2h</button>
+        <button class="preset-btn" data-mins="180">3h</button>
+        <button class="preset-btn" data-mins="240">4h</button>
+        <button class="preset-btn" data-mins="360">6h</button>
+      </div>
+    </div>
+
+    <div class="set-group">
+      <div class="set-label">Your Courses &amp; Topics</div>
+      <div class="set-help">Add course codes or subjects that should count as studying.</div>
+      <input id="setStudyKw" class="clean-input" placeholder="e.g. ECE 302, calculus, MATLAB, coding, lab report" />
+    </div>
+
+    <div class="set-group">
+      <div class="set-label">App &amp; Site Overrides</div>
+      <div class="set-help">Type any app or website (like BeamNG or youtube.com) to pin it.</div>
+      <div class="add-rule-bar">
+        <input id="ruleInput" class="clean-input" placeholder="e.g. BeamNG.drive.x64.exe or youtube.com" />
+        <button id="addStudyRuleBtn" class="preset-btn">+ Studying</button>
+        <button id="addDistractRuleBtn" class="preset-btn">+ Distraction</button>
+      </div>
+      <div id="rulesChips" class="chips-wrap"></div>
+    </div>
+
+    <div class="set-group">
+      <div class="set-label">Preferences</div>
+      <div class="pref-row">
+        <span>Read on-screen text (Windows OCR)</span>
+        <label class="switch">
+          <input id="setOcr" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="pref-row">
+        <span>Mark AFK after no mouse input</span>
+        <select id="setIdle" class="clean-select" style="width:auto; padding:6px 12px;">
+          <option value="120">2 minutes</option>
+          <option value="240">4 minutes</option>
+          <option value="420">7 minutes</option>
+          <option value="600">10 minutes</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sheet-foot">
+      <div style="display:flex; gap:14px;">
+        <button id="exportCsvBtn" class="text-link">Export CSV</button>
+        <button id="quitBtn" class="text-link danger">Quit</button>
+      </div>
+      <button id="saveSettingsBtn" class="primary-btn">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Guided Science-Backed Focus Reset Overlay -->
+<div id="resetBg" class="sheet-bg" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+  <div class="reset-sheet">
+    <div class="sheet-head">
+      <span id="resetTitle" class="sheet-title">Focus Reset</span>
+      <button id="closeResetBtn" class="icon-btn" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div id="resetDots" class="step-dots">
+      <div class="step-dot active"></div>
+      <div class="step-dot"></div>
+      <div class="step-dot"></div>
+      <div class="step-dot"></div>
+      <div class="step-dot"></div>
+    </div>
+
+    <div id="resetStage" class="reset-stage"></div>
+
+    <div class="reset-foot">
+      <button id="resetBackBtn" class="text-link">Cancel</button>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <button id="resetSkipBtn" class="text-link">Skip step</button>
+        <button id="resetNextBtn" class="primary-btn">Continue</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  // Clean human-friendly names instead of ugly raw .exe filenames
+  const FRIENDLY_APPS = {
+    'code.exe': 'VS Code',
+    'cursor.exe': 'Cursor',
+    'windsurf.exe': 'Windsurf',
+    'antigravity.exe': 'Antigravity',
+    'firefox.exe': 'Firefox',
+    'chrome.exe': 'Chrome',
+    'msedge.exe': 'Edge',
+    'brave.exe': 'Brave',
+    'opera.exe': 'Opera',
+    'arc.exe': 'Arc',
+    'claude.exe': 'Claude Desktop',
+    'obsidian.exe': 'Obsidian',
+    'notion.exe': 'Notion',
+    'onenote.exe': 'OneNote',
+    'sumatrapdf.exe': 'SumatraPDF',
+    'acrobat.exe': 'Acrobat',
+    'windowsterminal.exe': 'Terminal',
+    'wt.exe': 'Terminal',
+    'powershell.exe': 'PowerShell',
+    'matlab.exe': 'MATLAB',
+    'sldworks.exe': 'SolidWorks',
+    'solidworks.exe': 'SolidWorks',
+    'fusion360.exe': 'Fusion 360',
+    'kicad.exe': 'KiCad',
+    'ltspice.exe': 'LTspice',
+    'discord.exe': 'Discord',
+    'spotify.exe': 'Spotify',
+    'steam.exe': 'Steam',
+    'beamng.drive.x64.exe': 'BeamNG.drive',
+    'explorer.exe': 'File Explorer',
+    'winword.exe': 'Word',
+    'excel.exe': 'Excel',
+    'powerpnt.exe': 'PowerPoint',
+  };
+
+  function prettyApp(raw) {
+    if (!raw) return 'Desktop';
+    const low = raw.toLowerCase();
+    if (FRIENDLY_APPS[low]) return FRIENDLY_APPS[low];
+    return raw.replace(/\.x64\.exe$/i, '').replace(/\.exe$/i, '');
+  }
+
+  function prettyDomain(dom) {
+    if (!dom) return '';
+    const map = {
+      'youtube.com': 'YouTube',
+      'instagram.com': 'Instagram',
+      'reddit.com': 'Reddit',
+      'github.com': 'GitHub',
+      'stackoverflow.com': 'Stack Overflow',
+      'chatgpt.com': 'ChatGPT',
+      'claude.ai': 'Claude (Web)',
+      'desmos.com': 'Desmos',
+      'wolframalpha.com': 'Wolfram|Alpha',
+      'overleaf.com': 'Overleaf',
+      'wikipedia.org': 'Wikipedia',
+      'twitch.tv': 'Twitch',
+      'tiktok.com': 'TikTok',
+      'netflix.com': 'Netflix',
+      'x.com': 'X',
+      'gradescope.com': 'Gradescope',
+      'docs.google.com': 'Google Docs',
+      'drive.google.com': 'Google Drive',
+    };
+    return map[dom.toLowerCase()] || dom;
+  }
+
+  function localDateStr(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function shiftDate(str, delta) {
+    const [y, m, d] = str.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    dt.setDate(dt.getDate() + delta);
+    return localDateStr(dt);
+  }
+
+  function fmtDur(secs) {
+    secs = Math.max(0, Math.round(secs || 0));
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = secs % 60;
+    if (h > 0 && m > 0) return `${h}h ${m}m`;
+    if (h > 0) return `${h}h`;
+    if (m > 0) return `${m}m`;
+    return `${s}s`;
+  }
+
+  function fmtClock(ts) {
+    return new Date(ts * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  const TOPIC_COLORS = {
+    coding: '#0a84ff',
+    math_physics: '#bf5af2',
+    engineering_cad: '#1ed760',
+    notes_reading: '#5ac8fa',
+    lectures_research: '#30d158',
+    communication: '#8e8e93',
+    media_video: '#ff9f0a',
+    social_gaming: '#ff5c5c',
+    browser_other: '#63636e',
+  };
+
+  let selectedDate = localDateStr();
+  let activeTab = 'apps';
+  let lastLive = null;
+  let lastDay = null;
+  let lastWeek = null;
+  let settingsCache = null;
+  let lastDayFetch = 0;
+  let lastPreviewVer = 0;
+  let selectedGoalMins = 180;
+  let ws = null;
+  let pomoState = null;
+  let pomoSyncedAt = 0;
+  let lastPhaseEndedSeq = null;
+
+  function fmtMMSS(secs) {
+    secs = Math.max(0, Math.round(secs || 0));
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  // Gentle Apple-like two-note Web Audio chime (zero audio files)
+  function playSoftChime(kind = 'focus') {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const notes = kind === 'rest' ? [523.25, 659.25] : [659.25, 783.99];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const t0 = ctx.currentTime + idx * 0.18;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.11, t0 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.55);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.6);
+      });
+    } catch (_) {}
+  }
+
+  function currentPomoRemaining() {
+    if (!pomoState) return 25 * 60;
+    if (!pomoState.running) return pomoState.remaining_secs;
+    const elapsed = (Date.now() - pomoSyncedAt) / 1000;
+    return Math.max(0, Math.round(pomoState.remaining_secs - elapsed));
+  }
+
+  function renderPomodoroUi() {
+    if (!pomoState) return;
+    const p = pomoState;
+    const rem = currentPomoRemaining();
+    const total = Math.max(1, p.total_phase_secs || 1500);
+    const pct = p.phase === 'idle' ? 0 : Math.min(100, Math.max(0, ((total - rem) / total) * 100));
+
+    $('pomoClock').textContent = fmtMMSS(rem);
+    const badge = $('pomoBadge');
+    const fill = $('pomoBarFill');
+    const playBtn = $('pomoPlayBtn');
+
+    if (p.phase === 'rest') {
+      badge.className = 'pomo-badge rest';
+      $('pomoPhaseLabel').textContent = p.running ? 'Break' : 'Break paused';
+      fill.className = 'pomo-bar-fill rest';
+      playBtn.textContent = p.running ? 'Pause' : 'Resume';
+      playBtn.className = p.running ? 'pomo-play is-running' : 'pomo-play rest-mode';
+    } else if (p.phase === 'focus') {
+      badge.className = 'pomo-badge focus';
+      $('pomoPhaseLabel').textContent = p.running ? 'Focus' : 'Focus paused';
+      fill.className = 'pomo-bar-fill';
+      playBtn.textContent = p.running ? 'Pause' : 'Resume';
+      playBtn.className = p.running ? 'pomo-play is-running' : 'pomo-play';
+    } else {
+      badge.className = 'pomo-badge';
+      $('pomoPhaseLabel').textContent = 'Pomodoro';
+      fill.className = 'pomo-bar-fill';
+      playBtn.textContent = 'Start Focus';
+      playBtn.className = 'pomo-play';
+    }
+
+    fill.style.width = `${pct.toFixed(1)}%`;
+    $('pomoGoalText').textContent = p.goal_text
+      ? `Target: ${p.goal_text}`
+      : (p.phase === 'rest'
+          ? 'Distractions count as neutral during break'
+          : `${p.focus_mins}m focus · ${p.rest_mins}m neutral break`);
+    $('pomoSubText').textContent = `${p.completed_sessions} session${p.completed_sessions === 1 ? '' : 's'} completed`;
+
+    $('pomoPresets').querySelectorAll('.seg-btn').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.f) === p.focus_mins && Number(btn.dataset.r) === p.rest_mins);
+    });
+  }
+
+  async function sendPomoAction(payload) {
+    const res = await fetch('/api/pomodoro', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      pomoState = await res.json();
+      pomoSyncedAt = Date.now();
+      renderPomodoroUi();
+      if (lastLive) setAmbientAndTab(lastLive);
+    }
+  }
+
+  setInterval(() => {
+    if (pomoState && pomoState.running) {
+      renderPomodoroUi();
+      if (lastLive) setAmbientAndTab(lastLive);
+    }
+  }, 1000);
+
+  function setAmbientAndTab(snap) {
+    const isRest = snap.pomodoro && snap.pomodoro.phase === 'rest' && snap.pomodoro.running;
+    const st = snap.paused ? 'paused' : (isRest ? 'rest' : snap.classification.state);
+    const amb = {
+      studying: 'rgba(30, 215, 96, 0.14)',
+      distracted: 'rgba(255, 92, 92, 0.16)',
+      rest: 'rgba(90, 200, 250, 0.14)',
+      idle: 'rgba(255, 159, 10, 0.12)',
+      neutral: 'rgba(148, 163, 184, 0.08)',
+      paused: 'rgba(148, 163, 184, 0.06)',
+    }[st] || 'rgba(30, 215, 96, 0.10)';
+    document.documentElement.style.setProperty('--ambient', amb);
+
+    const orbCol = {
+      studying: '#1ed760',
+      distracted: '#ff5c5c',
+      rest: '#5ac8fa',
+      idle: '#ff9f0a',
+      neutral: '#71717a',
+      paused: '#52525b',
+    }[st] || '#1ed760';
+
+    $('brandOrb').style.background = orbCol;
+    $('brandOrb').style.boxShadow = `0 0 14px ${orbCol}88`;
+
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='${encodeURIComponent(orbCol)}'/></svg>`;
+    $('favicon').href = `data:image/svg+xml,${svg}`;
+    if (snap.paused) {
+      document.title = `Paused · ${fmtDur(snap.today_study_secs)} · StudyPulse`;
+    } else if (pomoState && pomoState.running && pomoState.phase !== 'idle') {
+      const pTag = pomoState.phase === 'rest' ? 'Break' : 'Focus';
+      document.title = `${fmtMMSS(currentPomoRemaining())} ${pTag} · ${fmtDur(snap.today_study_secs)} · StudyPulse`;
+    } else {
+      document.title = `${fmtDur(snap.today_study_secs)} · StudyPulse`;
+    }
+  }
+
+  function getActionTarget(snap) {
+    if (!snap) return null;
+    if (snap.classification.category === 'tracker_ui' && snap.last_external_window) {
+      return snap.last_external_window;
+    }
+    if (snap.classification.category === 'tracker_ui') return null;
+    return snap.window;
+  }
+
+  function renderLive(snap) {
+    lastLive = snap;
+    if (snap.pomodoro) {
+      if (lastPhaseEndedSeq !== null && snap.pomodoro.phase_ended_seq > lastPhaseEndedSeq) {
+        const isRestNow = snap.pomodoro.phase === 'rest';
+        playSoftChime(isRestNow ? 'rest' : 'focus');
+        toast(isRestNow ? 'Focus complete — enjoy your break (distractions neutral)' : 'Break finished — ready to focus');
+      }
+      lastPhaseEndedSeq = snap.pomodoro.phase_ended_seq;
+      pomoState = snap.pomodoro;
+      pomoSyncedAt = Date.now();
+      renderPomodoroUi();
+    }
+    setAmbientAndTab(snap);
+
+    const cls = snap.classification;
+    const paused = snap.paused;
+    $('pauseBtn').textContent = paused ? 'Resume' : 'Pause';
+    $('pauseBtn').className = paused ? 'pill-btn resume' : 'pill-btn';
+
+    // Show the real activity (if user switched to StudyPulse tab, show what they were just on cleanly)
+    const isSelf = cls.category === 'tracker_ui';
+    const targetWin = getActionTarget(snap);
+    const displayState = paused ? 'neutral' : cls.state;
+
+    const chip = $('statusChip');
+    chip.className = `status-chip ${displayState}`;
+    $('statusText').textContent = paused
+      ? 'Paused'
+      : isSelf
+        ? 'Viewing Dashboard'
+        : ({ studying: 'Studying', distracted: 'Distracted', neutral: 'Neutral', idle: 'AFK' }[cls.state] || 'Ready');
+
+    $('topicTag').textContent = paused ? 'Tracking paused' : (isSelf ? 'Not counted against you' : cls.category_label);
+
+    if (targetWin) {
+      const appName = prettyApp(targetWin.process_name);
+      const siteName = targetWin.url_domain ? prettyDomain(targetWin.url_domain) : '';
+      const heading = targetWin.clean_title || siteName || appName;
+      $('nowTitle').textContent = heading;
+      $('nowSub').textContent = siteName
+        ? `${siteName} · ${appName}${isSelf ? ' (last active)' : ''}`
+        : `${appName}${isSelf ? ' (last active)' : ''}`;
+
+      const targetLabel = siteName || appName;
+      $('overrideWrap').style.display = 'flex';
+      $('overrideCaption').textContent = `Always count ${targetLabel} as`;
+      $('btnMarkStudy').className = `seg-btn ${!isSelf && cls.state === 'studying' ? 'active-study' : ''}`;
+      $('btnMarkDistract').className = `seg-btn ${!isSelf && cls.state === 'distracted' ? 'active-distract' : ''}`;
+    } else {
+      $('nowTitle').textContent = 'Switch to your work to start tracking';
+      $('nowSub').textContent = 'StudyPulse runs quietly in the background while this tab stays open.';
+      $('overrideWrap').style.display = 'none';
+    }
+
+    // Live Screen Preview (from RAM only, cleared on pause)
+    const pf = $('previewFrame');
+    if (!paused && snap.preview_version > 0) {
+      if (snap.preview_version !== lastPreviewVer) {
+        lastPreviewVer = snap.preview_version;
+        $('previewImg').src = `/api/preview?v=${snap.preview_version}`;
+      }
+      pf.classList.add('has-img');
+    } else {
+      pf.classList.remove('has-img');
+      $('previewPlaceholder').textContent = paused ? 'Preview cleared while paused' : 'Screen preview appears when you switch apps';
+    }
+
+    // Collapsible "Why?" panel
+    const sigs = cls.signals || [];
+    $('whyReasons').innerHTML = sigs.length
+      ? sigs.map(s => `<span class="why-chip ${s.impact > 0 ? 'pos' : s.impact < 0 ? 'neg' : ''}">${esc(s.label)}</span>`).join('')
+      : `<span class="why-chip">${esc(cls.summary)}</span>`;
+    $('whyOcr').textContent = cls.ocr_preview
+      ? `On-screen text: "${cls.ocr_preview}"`
+      : 'No on-screen text captured for this view.';
+
+    // Quiet footer telemetry
+    const ps = snap.process_stats || {};
+    const ram = (ps.ram_mb || 0).toFixed(0);
+    const cpu = (ps.cpu_percent || 0).toFixed(1);
+    $('quietFoot').classList.remove('offline');
+    $('quietFoot').textContent = `100% local · ${ram} MB RAM · ${cpu}% CPU · 0% GPU · Auto-closes 5s after closing this tab`;
+
+    if (selectedDate === localDateStr() && Date.now() - lastDayFetch > 3500) {
+      lastDayFetch = Date.now();
+      refreshAll();
+    }
+  }
+
+  function renderDay(day) {
+    lastDay = day;
+    const today = localDateStr();
+    $('dateLabel').textContent = day.date === today ? 'Today' : day.date;
+
+    const goal = Math.max(60, day.daily_goal_secs || 10800);
+    const pct = Math.min(1, day.study_secs / goal);
+    const circ = 2 * Math.PI * 66;
+    $('ringArc').style.strokeDashoffset = (circ * (1 - pct)).toFixed(2);
+    $('ringTime').textContent = fmtDur(day.study_secs);
+    $('ringGoal').textContent = `of ${fmtDur(goal)} goal`;
+    $('goalPct').textContent = `${Math.round(pct * 100)}%`;
+
+    $('kpiFocus').textContent = `${day.focus_score}%`;
+    $('kpiFocus').className = `stat-val num ${day.focus_score >= 70 ? 'green' : 'coral'}`;
+    $('kpiDistract').textContent = fmtDur(day.distracted_secs);
+    $('kpiStreak').textContent = fmtDur(day.date === today ? day.current_streak_secs : day.longest_streak_secs);
+
+    // Timeline
+    const totalTracked = day.study_secs + day.distracted_secs + day.neutral_secs + day.idle_secs;
+    const pctOf = (v) => totalTracked > 0 ? Math.round((v / totalTracked) * 100) : 0;
+    $('tlLegend').innerHTML = `
+      <span class="leg-item"><span class="leg-dot s"></span> Studying ${pctOf(day.study_secs)}%</span>
+      <span class="leg-item"><span class="leg-dot d"></span> Distracted ${pctOf(day.distracted_secs)}%</span>
+      <span class="leg-item"><span class="leg-dot i"></span> AFK / Other ${pctOf(day.neutral_secs + day.idle_secs)}%</span>
+    `;
+
+    const blocks = (day.timeline || []).filter(b => b.duration_secs > 0 && b.category !== 'tracker_ui');
+    const track = $('tlTrack');
+    if (blocks.length === 0) {
+      track.innerHTML = '';
+      $('tlStart').textContent = '—';
+      $('tlEnd').textContent = '—';
+      $('tlHover').textContent = `No tracked activity for ${day.date === today ? 'today' : day.date} yet`;
+    } else {
+      const sum = blocks.reduce((a, b) => a + b.duration_secs, 0) || 1;
+      track.innerHTML = blocks.map((b, i) =>
+        `<div class="tl-seg ${b.state}" style="width:${((b.duration_secs / sum) * 100).toFixed(4)}%" data-i="${i}"></div>`
+      ).join('');
+      track.querySelectorAll('.tl-seg').forEach(el => {
+        el.addEventListener('mouseenter', () => {
+          const b = blocks[Number(el.dataset.i)];
+          const src = b.url_domain ? prettyDomain(b.url_domain) : prettyApp(b.process_name);
+          $('tlHover').textContent = `${fmtClock(b.start_ts)} – ${fmtClock(b.end_ts)} · ${src} (${fmtDur(b.duration_secs)})`;
+        });
+      });
+      $('tlStart').textContent = fmtClock(blocks[0].start_ts);
+      $('tlEnd').textContent = fmtClock(blocks[blocks.length - 1].end_ts);
+      $('tlHover').textContent = 'Hover any segment to inspect';
+    }
+
+    renderBreakdown();
+
+    // Recent Activity
+    const rec = (day.recent_blocks || []).filter(b => b.category !== 'tracker_ui').slice(0, 18);
+    $('recentCount').textContent = day.date === today ? 'Today' : day.date;
+    if (rec.length === 0) {
+      $('feedList').innerHTML = `<div class="empty">No activity recorded yet.</div>`;
+    } else {
+      $('feedList').innerHTML = rec.map(b => {
+        const src = b.url_domain ? prettyDomain(b.url_domain) : prettyApp(b.process_name);
+        return `
+          <div class="feed-row">
+            <div class="feed-left">
+              <span class="feed-dot ${b.state}"></span>
+              <div class="feed-text">
+                <div class="feed-title">${esc(b.title || src)}</div>
+                <div class="feed-meta">${esc(src)} · ${esc(b.category_label)} · ${fmtClock(b.start_ts)}</div>
+              </div>
+            </div>
+            <span class="feed-dur num">${fmtDur(b.duration_secs)}</span>
+          </div>`;
+      }).join('');
+    }
+  }
+
+  function renderBreakdown() {
+    const body = $('breakdownBody');
+    if (activeTab === 'apps') {
+      const sources = [
+        ...((lastDay && lastDay.top_study_sources) || []),
+        ...((lastDay && lastDay.top_distractions) || []),
+      ].sort((a, b) => b.duration_secs - a.duration_secs).slice(0, 8);
+
+      if (sources.length === 0) {
+        body.innerHTML = `<div class="empty">Apps and websites you use will show up here.</div>`;
+        return;
+      }
+      const maxS = Math.max(...sources.map(s => s.duration_secs), 1);
+      body.innerHTML = `<div class="app-list">${sources.map(s => {
+        const isStudy = s.state === 'studying';
+        const label = s.match_type === 'domain' ? prettyDomain(s.name) : prettyApp(s.name);
+        const w = Math.max(4, (s.duration_secs / maxS) * 100);
+        const col = isStudy ? 'var(--green)' : 'var(--coral)';
+        const nextState = isStudy ? 'distracted' : 'studying';
+        const btnTxt = isStudy ? 'Distraction' : 'Studying';
+        const btnCls = isStudy ? 'to-dist' : 'to-study';
+        return `
+          <div class="app-row">
+            <div class="app-left">
+              <div class="app-name-row">
+                <span class="app-title"><span class="feed-dot ${s.state}"></span><span>${esc(label)}</span></span>
+                <span class="app-dur num">${fmtDur(s.duration_secs)}</span>
+              </div>
+              <div class="bar-bg"><div class="bar-val" style="width:${w.toFixed(1)}%; background:${col};"></div></div>
+            </div>
+            <button class="flip-btn ${btnCls}" data-mt="${esc(s.match_type)}" data-pat="${esc(s.pattern)}" data-st="${nextState}" title="Always mark as ${btnTxt}">
+              Set ${btnTxt}
+            </button>
+          </div>`;
+      }).join('')}</div>`;
+
+      body.querySelectorAll('button[data-pat]').forEach(btn => {
+        btn.addEventListener('click', () => addRule(btn.dataset.mt, btn.dataset.pat, btn.dataset.st));
+      });
+    } else if (activeTab === 'subjects') {
+      const topics = ((lastDay && lastDay.topics) || []).filter(t => t.duration_secs > 0);
+      if (topics.length === 0) {
+        body.innerHTML = `<div class="empty">No subjects tracked yet.</div>`;
+        return;
+      }
+      const maxT = Math.max(...topics.map(t => t.duration_secs), 1);
+      body.innerHTML = `<div class="app-list">${topics.map(t => {
+        const w = Math.max(4, (t.duration_secs / maxT) * 100);
+        const col = TOPIC_COLORS[t.category] || 'var(--blue)';
+        return `
+          <div class="app-row">
+            <div class="app-left">
+              <div class="app-name-row">
+                <span class="app-title"><span class="feed-dot" style="background:${col};"></span><span>${esc(t.label)}</span></span>
+                <span class="app-dur num">${fmtDur(t.duration_secs)}</span>
+              </div>
+              <div class="bar-bg"><div class="bar-val" style="width:${w.toFixed(1)}%; background:${col};"></div></div>
+            </div>
+          </div>`;
+      }).join('')}</div>`;
+    } else if (activeTab === 'week') {
+      const days = (lastWeek && lastWeek.days) || [];
+      if (days.length === 0) {
+        body.innerHTML = `<div class="empty">No weekly history yet.</div>`;
+        return;
+      }
+      const maxSec = Math.max(1800, ...days.map(d => Math.max(d.study_secs, d.distracted_secs)));
+      body.innerHTML = `
+        <div class="week-wrap">
+          <div class="week-summary num">
+            <b>${fmtDur(lastWeek.total_study_secs)}</b> studied this week · <b>${lastWeek.avg_focus_score}%</b> average focus
+          </div>
+          <div class="week-grid">
+            ${days.map(d => {
+              const sh = Math.max(6, Math.round((d.study_secs / maxSec) * 116));
+              const dh = d.distracted_secs > 0 ? Math.max(6, Math.round((d.distracted_secs / maxSec) * 116)) : 0;
+              return `
+                <div class="week-day ${d.date === selectedDate ? 'selected' : ''}" data-date="${d.date}">
+                  <div class="week-bar-col">
+                    <div class="w-bar s" style="height:${sh}px"></div>
+                    ${dh ? `<div class="w-bar d" style="height:${dh}px"></div>` : ''}
+                  </div>
+                  <div class="w-day-lbl">${esc(d.label)}</div>
+                  <div class="w-day-val num">${fmtDur(d.study_secs)}</div>
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      body.querySelectorAll('.week-day').forEach(el => {
+        el.addEventListener('click', () => {
+          selectedDate = el.dataset.date;
+          refreshAll();
+        });
+      });
+    }
+  }
+
+  async function refreshAll() {
+    try {
+      const [dRes, wRes] = await Promise.all([
+        fetch(`/api/day?date=${encodeURIComponent(selectedDate)}`),
+        fetch(`/api/week?end=${encodeURIComponent(localDateStr())}`),
+      ]);
+      if (wRes.ok) lastWeek = await wRes.json();
+      if (dRes.ok) renderDay(await dRes.json());
+    } catch (_) {}
+  }
+
+  async function addRule(matchType, pattern, forcedState) {
+    const res = await fetch('/api/rules', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ match_type: matchType, pattern, forced_state: forcedState, forced_category: null }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const label = matchType === 'domain' ? prettyDomain(pattern) : prettyApp(pattern);
+      const stName = forcedState === 'studying' ? 'Studying' : 'Distraction';
+      const n = data.updated_blocks || 0;
+      toast(`${label} → ${stName}${n > 0 ? ` (updated ${n} session${n === 1 ? '' : 's'})` : ''}`);
+      await Promise.all([refreshAll(), loadSettings()]);
+    }
+  }
+
+  // Smart rule input detector: auto-detects website vs app so user never sees match_type dropdowns
+  function inferRuleType(raw) {
+    const s = raw.trim().toLowerCase();
+    if (s.endsWith('.exe')) return ['app', s];
+    if (s.includes('.') && !s.includes(' ')) {
+      const dom = s.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+      return ['domain', dom];
+    }
+    return ['keyword', s];
+  }
+
+  async function loadSettings() {
+    try {
+      const [sRes, rRes] = await Promise.all([fetch('/api/settings'), fetch('/api/rules')]);
+      if (sRes.ok) {
+        settingsCache = await sRes.json();
+        selectedGoalMins = settingsCache.daily_goal_minutes || 180;
+        updateGoalPresets();
+        $('setStudyKw').value = (settingsCache.custom_study_keywords || []).join(', ');
+        $('setOcr').checked = !!settingsCache.ocr_enabled;
+        $('setIdle').value = String(settingsCache.idle_timeout_secs || 240);
+      }
+      if (rRes.ok) {
+        const rules = await rRes.json();
+        const wrap = $('rulesChips');
+        if (!rules.length) {
+          wrap.innerHTML = `<span class="set-help" style="margin-top:2px;">No overrides yet.</span>`;
+        } else {
+          wrap.innerHTML = rules.map(r => {
+            const nice = r.match_type === 'domain' ? prettyDomain(r.pattern) : prettyApp(r.pattern);
+            return `<span class="rule-chip ${r.forced_state}">
+              ${esc(nice)}
+              <button data-del="${r.id}" aria-label="Remove">×</button>
+            </span>`;
+          }).join('');
+          wrap.querySelectorAll('button[data-del]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              await fetch(`/api/rules/${btn.dataset.del}`, { method: 'DELETE' });
+              toast('Override removed');
+              loadSettings();
+            });
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  function updateGoalPresets() {
+    $('goalPresets').querySelectorAll('.preset-btn').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.mins) === selectedGoalMins);
+    });
+  }
+
+  function connectWs() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(`${proto}//${location.host}/ws`);
+    ws.onmessage = (ev) => {
+      try { renderLive(JSON.parse(ev.data)); } catch (_) {}
+    };
+    ws.onclose = () => {
+      $('quietFoot').classList.add('offline');
+      $('quietFoot').textContent = 'Backend disconnected — reopen StudyPulse to resume tracking';
+      setTimeout(connectWs, 1800);
+    };
+    ws.onerror = () => { try { ws.close(); } catch (_) {} };
+  }
+
+  window.addEventListener('pagehide', () => {
+    try {
+      if (ws && ws.readyState === WebSocket.OPEN) ws.close(1000, 'tab closed');
+      navigator.sendBeacon('/api/tab-closing', '');
+    } catch (_) {}
+  });
+
+  // Event Wiring
+  $('prevDayBtn').addEventListener('click', () => { selectedDate = shiftDate(selectedDate, -1); refreshAll(); });
+  $('nextDayBtn').addEventListener('click', () => {
+    const next = shiftDate(selectedDate, 1);
+    if (next <= localDateStr()) { selectedDate = next; refreshAll(); }
+  });
+  $('dateLabel').addEventListener('click', () => { selectedDate = localDateStr(); refreshAll(); });
+
+  $('pauseBtn').addEventListener('click', async () => {
+    const res = await fetch('/api/pause', { method: 'POST' });
+    if (res.ok) {
+      const d = await res.json();
+      toast(d.paused ? 'Tracking paused' : 'Tracking resumed');
+    }
+  });
+
+  $('btnMarkStudy').addEventListener('click', () => {
+    const w = getActionTarget(lastLive);
+    if (!w) return;
+    if (w.url_domain && !w.url_domain.includes('127.0.0.1')) addRule('domain', w.url_domain, 'studying');
+    else if (w.process_name) addRule('app', w.process_name, 'studying');
+  });
+
+  $('btnMarkDistract').addEventListener('click', () => {
+    const w = getActionTarget(lastLive);
+    if (!w) return;
+    if (w.url_domain && !w.url_domain.includes('127.0.0.1')) addRule('domain', w.url_domain, 'distracted');
+    else if (w.process_name) addRule('app', w.process_name, 'distracted');
+  });
+
+  $('whyToggle').addEventListener('click', () => {
+    const open = $('whyPanel').classList.toggle('open');
+    $('whyArrow').textContent = open ? '▾' : '▸';
+  });
+
+  $('breakdownTabs').querySelectorAll('.seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeTab = btn.dataset.tab;
+      $('breakdownTabs').querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+      renderBreakdown();
+    });
+  });
+
+  function openSettings() { loadSettings(); $('settingsBg').classList.add('open'); }
+  function closeSettings() { $('settingsBg').classList.remove('open'); }
+
+  $('settingsBtn').addEventListener('click', openSettings);
+  $('ringDial').addEventListener('click', openSettings);
+  $('closeSettingsBtn').addEventListener('click', closeSettings);
+  $('settingsBg').addEventListener('click', (e) => { if (e.target === $('settingsBg')) closeSettings(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeSettings();
+      closeResetModal();
+    }
+  });
+
+  // Pomodoro Controls
+  $('pomoPlayBtn').addEventListener('click', () => {
+    if (pomoState && pomoState.running) sendPomoAction({ action: 'pause' });
+    else sendPomoAction({ action: 'start' });
+  });
+  $('pomoSkipBtn').addEventListener('click', () => sendPomoAction({ action: 'skip' }));
+  $('pomoResetBtn').addEventListener('click', () => sendPomoAction({ action: 'reset' }));
+  $('pomoPresets').querySelectorAll('.seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sendPomoAction({
+        action: 'configure',
+        focus_mins: Number(btn.dataset.f),
+        rest_mins: Number(btn.dataset.r),
+      });
+    });
+  });
+
+  // ── Guided "Reset & Lock In" Protocol (Evidence-Based) ───────────
+  let resetStep = 0;
+  let resetTimerId = null;
+  let resetFocusMins = 15;
+  let resetRestMins = 3;
+  let resetGoalText = '';
+  let resetChecks = [false, false];
+
+  function clearResetTimers() {
+    if (resetTimerId) {
+      clearInterval(resetTimerId);
+      resetTimerId = null;
+    }
+  }
+
+  function openResetModal() {
+    resetStep = 0;
+    resetChecks = [false, false];
+    resetFocusMins = 15;
+    resetRestMins = 3;
+    resetGoalText = '';
+    $('resetBg').classList.add('open');
+    renderResetStep();
+  }
+
+  function closeResetModal() {
+    clearResetTimers();
+    $('resetBg').classList.remove('open');
+  }
+
+  function renderResetStep() {
+    clearResetTimers();
+    const dots = $('resetDots').querySelectorAll('.step-dot');
+    dots.forEach((d, i) => {
+      d.className = 'step-dot' + (i < resetStep ? ' done' : i === resetStep ? ' active' : '');
+    });
+
+    const stage = $('resetStage');
+    const backBtn = $('resetBackBtn');
+    const skipBtn = $('resetSkipBtn');
+    const nextBtn = $('resetNextBtn');
+
+    backBtn.textContent = resetStep === 0 ? 'Cancel' : 'Back';
+    skipBtn.style.display = (resetStep >= 1 && resetStep <= 3) ? 'inline-block' : 'none';
+
+    if (resetStep === 0) {
+      nextBtn.style.display = 'inline-block';
+      nextBtn.textContent = 'Start 3-Min Reset';
+      stage.innerHTML = `
+        <div class="reset-kicker">Step 1 of 5 · Clear the Loop</div>
+        <div class="reset-h2">Remove the triggers first</div>
+        <div class="reset-desc">Short-form feeds train rapid 15–30s reward switching. Before trying to force focus, clear the cues competing for working memory.</div>
+        <div class="check-list">
+          <div class="check-item ${resetChecks[0] ? 'checked' : ''}" data-ck="0">
+            <span class="check-box">${resetChecks[0] ? '✓' : ''}</span>
+            <span>Put your phone face-down <b>out of arm's reach</b></span>
+          </div>
+          <div class="check-item ${resetChecks[1] ? 'checked' : ''}" data-ck="1">
+            <span class="check-box">${resetChecks[1] ? '✓' : ''}</span>
+            <span>Close Reels, YouTube, or social feed tabs</span>
+          </div>
+        </div>
+        <div class="reset-cite">Evidence: Mere presence of a silent phone on your desk measurably reduces working memory capacity (Ward et al., 2017, <i>J. Assoc. Consumer Research</i>).</div>
+      `;
+      stage.querySelectorAll('.check-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const i = Number(el.dataset.ck);
+          resetChecks[i] = !resetChecks[i];
+          renderResetStep();
+        });
+      });
+    } else if (resetStep === 1) {
+      nextBtn.style.display = 'none';
+      const totalSecs = 60;
+      const startMs = Date.now();
+      stage.innerHTML = `
+        <div class="reset-kicker">Step 2 of 5 · Autonomic Downshift</div>
+        <div class="reset-h2">6 Cyclic Physiological Sighs</div>
+        <div class="breath-arena">
+          <div id="breathHalo" class="breath-halo"></div>
+          <div id="breathPhase" class="breath-phase">Inhale deeply</div>
+        </div>
+        <div id="breathMeta" class="breath-timer num">Breath 1 of 6 · 60s left</div>
+        <div class="reset-cite">Double nasal inhale + long slow exhale activates vagal braking and lowers physiological arousal faster than meditation (Balban, Huberman &amp; Spiegel, 2023, <i>Cell Reports Medicine</i>).</div>
+      `;
+      const updateBreath = () => {
+        const elapsed = (Date.now() - startMs) / 1000;
+        if (elapsed >= totalSecs) {
+          playSoftChime('focus');
+          resetStep = 2;
+          renderResetStep();
+          return;
+        }
+        const cycleIdx = Math.min(6, Math.floor(elapsed / 10) + 1);
+        const t = elapsed % 10;
+        const halo = $('breathHalo');
+        const phase = $('breathPhase');
+        if (t < 2.6) {
+          phase.textContent = 'Inhale through nose';
+          halo.style.transition = 'transform 2.5s ease-out';
+          halo.style.transform = 'scale(1.0)';
+        } else if (t < 4.0) {
+          phase.textContent = 'Second quick top-off inhale';
+          halo.style.transition = 'transform 1.1s ease-out';
+          halo.style.transform = 'scale(1.22)';
+        } else {
+          phase.textContent = 'Long, slow exhale';
+          halo.style.transition = 'transform 5.8s cubic-bezier(0.37, 0, 0.63, 1)';
+          halo.style.transform = 'scale(0.55)';
+        }
+        $('breathMeta').textContent = `Breath ${cycleIdx} of 6 · ${Math.ceil(totalSecs - elapsed)}s left`;
+      };
+      updateBreath();
+      resetTimerId = setInterval(updateBreath, 200);
+    } else if (resetStep === 2) {
+      nextBtn.style.display = 'none';
+      const totalSecs = 45;
+      const startMs = Date.now();
+      stage.innerHTML = `
+        <div class="reset-kicker">Step 3 of 5 · Sensory Buffer</div>
+        <div class="reset-h2">Close your eyes &amp; do nothing</div>
+        <div id="bufferClock" class="buffer-clock num">45s</div>
+        <div class="reset-desc">Let your eyes rest off-screen. A gentle chime will play when 45 seconds are up so you don't need to watch the clock.</div>
+        <div class="reset-cite">A brief zero-stimulation buffer clears attention residue after rapid context switching (Leroy, 2009; Attention Restoration Theory, Kaplan).</div>
+      `;
+      resetTimerId = setInterval(() => {
+        const rem = Math.ceil(totalSecs - (Date.now() - startMs) / 1000);
+        if (rem <= 0) {
+          playSoftChime('focus');
+          resetStep = 3;
+          renderResetStep();
+          return;
+        }
+        $('bufferClock').textContent = `${rem}s`;
+      }, 250);
+    } else if (resetStep === 3) {
+      nextBtn.style.display = 'none';
+      const totalSecs = 45;
+      const startMs = Date.now();
+      stage.innerHTML = `
+        <div class="reset-kicker">Step 4 of 5 · Quiet-Eye Anchor</div>
+        <div class="reset-h2">Hold your gaze on the center dot</div>
+        <div class="fixation-arena">
+          <div class="fixation-dot"></div>
+          <span id="fixClock" class="fixation-count num">45s</span>
+        </div>
+        <div class="reset-desc">Blink naturally, but resist darting your eyes around. Steady visual fixation calms the "scan-and-shift" reflex from scrolling.</div>
+        <div class="reset-cite">Sustained gaze fixation engages the dorsal fronto-parietal network to lock top-down attention ("Quiet Eye", Vickers, 1996–2016).</div>
+      `;
+      resetTimerId = setInterval(() => {
+        const rem = Math.ceil(totalSecs - (Date.now() - startMs) / 1000);
+        if (rem <= 0) {
+          playSoftChime('focus');
+          resetStep = 4;
+          renderResetStep();
+          return;
+        }
+        $('fixClock').textContent = `${rem}s`;
+      }, 250);
+    } else if (resetStep === 4) {
+      nextBtn.style.display = 'inline-block';
+      nextBtn.textContent = 'Start Focus';
+      stage.innerHTML = `
+        <div class="reset-kicker">Step 5 of 5 · Implementation Intention</div>
+        <div class="reset-h2">Pick one tiny first step</div>
+        <div class="reset-desc">Don't commit to the whole chapter—just name the single concrete action you will do in the first 2 minutes.</div>
+        <input id="resetGoalInput" class="clean-input" style="max-width:430px;" placeholder="e.g. Open Problem C-20 and draw the AC circuit" value="${esc(resetGoalText)}" />
+        <div class="preset-row" id="resetRampPresets" style="justify-content:center; margin-top:4px;">
+          <button class="preset-btn ${resetFocusMins === 15 ? 'active' : ''}" data-f="15" data-r="3">15m Gentle Ramp</button>
+          <button class="preset-btn ${resetFocusMins === 25 ? 'active' : ''}" data-f="25" data-r="5">25m Classic</button>
+          <button class="preset-btn ${resetFocusMins === 50 ? 'active' : ''}" data-f="50" data-r="10">50m Deep Work</button>
+        </div>
+        <div class="reset-cite">Pre-specifying one concrete first action bypasses willpower friction and dramatically improves task initiation (Gollwitzer, 1999, <i>American Psychologist</i>).</div>
+      `;
+      const inp = $('resetGoalInput');
+      inp.addEventListener('input', () => { resetGoalText = inp.value; });
+      setTimeout(() => inp.focus(), 60);
+      $('resetRampPresets').querySelectorAll('.preset-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          resetFocusMins = Number(b.dataset.f);
+          resetRestMins = Number(b.dataset.r);
+          $('resetRampPresets').querySelectorAll('.preset-btn').forEach(x => x.classList.toggle('active', x === b));
+        });
+      });
+    }
+  }
+
+  $('resetLockBtn').addEventListener('click', openResetModal);
+  $('closeResetBtn').addEventListener('click', closeResetModal);
+  $('resetBg').addEventListener('click', (e) => { if (e.target === $('resetBg')) closeResetModal(); });
+  $('resetBackBtn').addEventListener('click', () => {
+    if (resetStep <= 0) closeResetModal();
+    else { resetStep -= 1; renderResetStep(); }
+  });
+  $('resetSkipBtn').addEventListener('click', () => {
+    if (resetStep < 4) { resetStep += 1; renderResetStep(); }
+  });
+  $('resetNextBtn').addEventListener('click', async () => {
+    if (resetStep < 4) {
+      resetStep += 1;
+      renderResetStep();
+    } else {
+      await sendPomoAction({
+        action: 'lock_in',
+        focus_mins: resetFocusMins,
+        rest_mins: resetRestMins,
+        goal_text: resetGoalText,
+      });
+      closeResetModal();
+      toast(`Focus session started (${resetFocusMins}m)`);
+    }
+  });
+
+  $('goalPresets').querySelectorAll('.preset-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      selectedGoalMins = Number(b.dataset.mins);
+      updateGoalPresets();
+    });
+  });
+
+  $('addStudyRuleBtn').addEventListener('click', () => {
+    const raw = $('ruleInput').value.trim();
+    if (!raw) return;
+    const [mt, pat] = inferRuleType(raw);
+    addRule(mt, pat, 'studying');
+    $('ruleInput').value = '';
+  });
+
+  $('addDistractRuleBtn').addEventListener('click', () => {
+    const raw = $('ruleInput').value.trim();
+    if (!raw) return;
+    const [mt, pat] = inferRuleType(raw);
+    addRule(mt, pat, 'distracted');
+    $('ruleInput').value = '';
+  });
+
+  $('saveSettingsBtn').addEventListener('click', async () => {
+    const base = settingsCache || {};
+    const payload = {
+      daily_goal_minutes: selectedGoalMins,
+      idle_timeout_secs: Number($('setIdle').value) || 240,
+      sample_interval_secs: base.sample_interval_secs || 3,
+      shutdown_grace_secs: base.shutdown_grace_secs || 5,
+      ocr_enabled: $('setOcr').checked,
+      custom_study_keywords: $('setStudyKw').value.split(',').map(x => x.trim()).filter(Boolean),
+      custom_distract_keywords: base.custom_distract_keywords || [],
+    };
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      toast('Settings saved');
+      closeSettings();
+      refreshAll();
+    }
+  });
+
+  $('exportCsvBtn').addEventListener('click', () => {
+    window.location.href = `/api/export?date=${encodeURIComponent(selectedDate)}&format=csv`;
+  });
+
+  $('quitBtn').addEventListener('click', async () => {
+    await fetch('/api/shutdown', { method: 'POST' });
+    toast('StudyPulse stopped');
+    closeSettings();
+  });
+
+  connectWs();
+  refreshAll();
+  loadSettings();
+})();
+</script>
+</body>
+</html>

@@ -1,18 +1,13 @@
-# secrets
+# secrets & personal tracking data
 apikey.txt
 .env
-
-# your personal tracking data
-data.db
-data.db-journal
-
-# python
-__pycache__/
-*.pyc
-.venv/
-venv/
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
 
 # build output
-build/
-dist/
-*.spec
+/target/
+/dist/
+/build/
