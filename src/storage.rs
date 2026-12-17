@@ -732,17 +732,17 @@ mod tests {
 
         let win = WindowInfo {
             process_name: "firefox.exe".into(),
-            clean_title: "ECE 302 Notes".into(),
+            clean_title: "Chapter 4 Reading Notes".into(),
             ..Default::default()
         };
         let cls = ClassificationResult {
             state: FocusState::Studying,
-            category: TopicCategory::EngineeringCad,
-            category_label: "Engineering & CAD".into(),
+            category: TopicCategory::NotesReading,
+            category_label: "Notes & Reading".into(),
             confidence: 90,
             study_score: 4.0,
             distract_score: 0.0,
-            summary: "Studying ECE 302".into(),
+            summary: "Studying Chapter 4 Reading Notes".into(),
             signals: vec![],
             ocr_preview: String::new(),
             ocr_word_count: 50,

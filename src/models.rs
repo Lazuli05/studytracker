@@ -32,9 +32,7 @@ impl FocusState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TopicCategory {
-    Coding,
-    MathPhysics,
-    EngineeringCad,
+    StudyTools,
     NotesReading,
     LecturesResearch,
     Communication,
@@ -48,9 +46,7 @@ pub enum TopicCategory {
 impl TopicCategory {
     pub fn as_str(&self) -> &'static str {
         match self {
-            TopicCategory::Coding => "coding",
-            TopicCategory::MathPhysics => "math_physics",
-            TopicCategory::EngineeringCad => "engineering_cad",
+            TopicCategory::StudyTools => "study_tools",
             TopicCategory::NotesReading => "notes_reading",
             TopicCategory::LecturesResearch => "lectures_research",
             TopicCategory::Communication => "communication",
@@ -64,25 +60,23 @@ impl TopicCategory {
 
     pub fn display_name(&self) -> &'static str {
         match self {
-            TopicCategory::Coding => "Coding & CS",
-            TopicCategory::MathPhysics => "Math & Physics",
-            TopicCategory::EngineeringCad => "Engineering & CAD",
+            TopicCategory::StudyTools => "Work & Tools",
             TopicCategory::NotesReading => "Notes & Reading",
-            TopicCategory::LecturesResearch => "Lectures & Research",
+            TopicCategory::LecturesResearch => "Learning & Research",
             TopicCategory::Communication => "Communication",
             TopicCategory::MediaVideo => "Video & Media",
             TopicCategory::SocialGaming => "Social & Gaming",
-            TopicCategory::BrowserOther => "General Browsing",
+            TopicCategory::BrowserOther => "General",
             TopicCategory::TrackerUi => "Study Dashboard",
-            TopicCategory::SystemIdle => "Idle / System",
+            TopicCategory::SystemIdle => "AFK / System",
         }
     }
 
     pub fn from_str(s: &str) -> Self {
         match s {
-            "coding" => TopicCategory::Coding,
-            "math_physics" => TopicCategory::MathPhysics,
-            "engineering_cad" => TopicCategory::EngineeringCad,
+            "study_tools" | "coding" | "math_physics" | "engineering_cad" => {
+                TopicCategory::StudyTools
+            }
             "notes_reading" => TopicCategory::NotesReading,
             "lectures_research" => TopicCategory::LecturesResearch,
             "communication" => TopicCategory::Communication,
@@ -196,10 +190,10 @@ impl Default for AppSettings {
             ocr_enabled: true,
             custom_study_keywords: vec![
                 "homework".into(),
-                "problem set".into(),
-                "midterm".into(),
-                "lab report".into(),
+                "assignment".into(),
                 "lecture".into(),
+                "chapter".into(),
+                "exam".into(),
             ],
             custom_distract_keywords: vec![],
             shutdown_grace_secs: 5,

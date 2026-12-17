@@ -778,7 +778,7 @@ pub fn infer_domain_from_title(clean_title: &str) -> Option<(&'static str, Optio
         return Some(("spotify.com", None));
     }
 
-    // Study / Engineering / Productivity
+    // Study & Productivity
     if t.ends_with(" · github") || t.ends_with(" - github") || t == "github" {
         return Some(("github.com", None));
     }
