@@ -84,6 +84,28 @@
   }
   .brand .suffix { color: var(--mint); font-weight: 500; }
 
+  /* Backend connection indicator */
+  .conn-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 4px;
+    padding: 3px 10px 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #0d1016cc;
+    font-size: 12px;
+    font-weight: 560;
+    letter-spacing: 0;
+    color: var(--amber);
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .conn-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+  .conn-badge.live { color: var(--mint); border-color: #86eed544; }
+  .conn-badge.live .conn-dot { box-shadow: 0 0 8px var(--mint); }
+  .conn-badge.offline { color: var(--coral); border-color: #f87b8655; }
+  .conn-badge.stale { border-color: #f2c46d55; }
+
   .date-pill {
     display: inline-flex;
     align-items: center;
@@ -1118,6 +1140,9 @@
         <path d="M5 17h5l3-8 5 14 3-6h6" />
       </svg>
       <span>StudyPulse<span class="suffix">.local</span></span>
+      <span id="connBadge" class="conn-badge connecting" role="status" title="Connecting to the local StudyPulse service">
+        <span class="conn-dot" aria-hidden="true"></span><span id="connText">Connecting…</span>
+      </span>
     </div>
 
     <div class="date-pill">
@@ -2065,7 +2090,8 @@
     updateGoalBox(day.study_secs, day.distracted_secs, day.neutral_secs, day.idle_secs, day.focus_score, streak);
 
     // Real Wall-Clock Timeline
-    const blocks = (day.blocks || []).filter(b => b.category !== 'tracker_ui');
+    // The Rust API returns the day's blocks as `timeline`.
+    const blocks = (day.timeline || []).filter(b => b.duration_secs > 0 && b.category !== 'tracker_ui');
     const track = $('tlTrack');
     let sleepSecs = 0;
 
@@ -2162,7 +2188,10 @@
   function renderBreakdown() {
     const body = $('breakdownBody');
     if (activeTab === 'apps') {
-      const sources = (lastDay && lastDay.top_sources) || [];
+      const sources = [
+        ...((lastDay && lastDay.top_study_sources) || []),
+        ...((lastDay && lastDay.top_distractions) || []),
+      ].sort((a, b) => b.duration_secs - a.duration_secs);
       if (!sources.length) {
         body.innerHTML = `<div class="empty">Apps and sites appear here as you work.</div>`;
         return;
@@ -2307,11 +2336,34 @@
     });
   }
 
+  // Backend connection indicator: connecting → live, offline on socket close,
+  // stale when the socket stays open but the tracker stops sending snapshots.
+  const STALE_AFTER_MS = 20000;
+  let lastSnapAt = 0;
+  function setConn(state, text, title) {
+    const el = $('connBadge');
+    if (el.classList.contains(state)) return;
+    el.className = `conn-badge ${state}`;
+    el.title = title;
+    $('connText').textContent = text;
+  }
+  setInterval(() => {
+    if (ws && ws.readyState === WebSocket.OPEN && lastSnapAt && Date.now() - lastSnapAt > STALE_AFTER_MS) {
+      setConn('stale', 'No updates', 'Connected, but the tracker has not sent an update in over 20 seconds');
+    }
+  }, 2000);
+
   function connectWs() {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(`${proto}//${location.host}/ws`);
-    ws.onmessage = (ev) => { try { renderLive(JSON.parse(ev.data)); } catch (_) {} };
+    ws.onmessage = (ev) => {
+      lastSnapAt = Date.now();
+      setConn('live', 'Connected', 'Connected to the local StudyPulse service');
+      try { renderLive(JSON.parse(ev.data)); } catch (_) {}
+    };
     ws.onclose = () => {
+      lastSnapAt = 0;
+      setConn('offline', 'Disconnected', 'Backend disconnected — reopen StudyPulse to resume tracking');
       $('quietFoot').classList.add('offline');
       $('quietFoot').textContent = 'Backend disconnected — reopen StudyPulse to resume tracking';
       setTimeout(connectWs, 1800);
