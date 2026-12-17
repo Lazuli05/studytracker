@@ -5,8 +5,8 @@
 <h1 align="center">StudyPulse</h1>
 
 <p align="center">
-  <b>A local, ultra-lightweight study tracker that actually reads what's on your screen.</b><br>
-  Rust backend &amp; local CV/OCR · Web dashboard · 0% GPU · Exits automatically 5s after closing the tab.
+  <b>See where your study time goes, one day at a time.</b><br>
+  Local screen analysis · Pomodoro · Daily focus history · Windows and web
 </p>
 
 <p align="center">
@@ -14,11 +14,11 @@
   &nbsp;·&nbsp;
   <a href="https://github.com/Lazuli05/studytracker/releases/latest/download/StudyPulse.exe"><b>⬇ Download StudyPulse.exe</b></a>
   <br>
-  <sub>Pure browser version (100% client-side CV/OCR) &nbsp;·&nbsp; Native Windows 10/11 single exe (~2.8 MB, 0% GPU)</sub>
+  <sub>Local browser edition &nbsp;·&nbsp; Windows 10/11 &nbsp;·&nbsp; <a href="https://unscroll.study/#study">Sync and friends on unscroll.study</a></sub>
 </p>
 
 <p align="center">
-  <img src="docs/dashboard.png" alt="StudyPulse live dashboard showing the daily focus ring, live screen activity, Pomodoro timer, timeline, app breakdown, and recent activity">
+  <img src="docs/study-log.png" alt="StudyPulse dashboard showing a sample study day and weekly history">
 </p>
 <p align="center"><sub>Demo data.</sub></p>
 
@@ -26,36 +26,22 @@
 
 ## Highlights
 
-- **Single local Rust binary**: Runs completely offline (~2.8 MB, ~16–30 MB RAM, < 0.5% CPU, **0% GPU**—never wakes a laptop dGPU) instead of relying on cloud vision APIs or naive `.exe`-name guessing.
-- **Web-tab-only lifecycle**: Launches on `127.0.0.1:18420` and opens a browser dashboard connected over WebSocket. Close the tab for more than 5 seconds and the backend flushes SQLite and exits cleanly; refresh (`Ctrl+R`) or reopen (`Ctrl+Shift+T`) within 5 seconds to reconnect seamlessly.
-- **Fullscreen multi-window awareness**: Captures the active monitor (cropping top browser tab bars so inactive tabs never leak) and inspects all unoccluded visible windows in Z-order (`EnumWindows` + `DwmGetWindowAttribute`):
-  - `distracted + studying` → **Distracted**
-  - `distracted + neutral` → **Distracted**
-  - `studying + neutral` → **Studying**
-- **Native Windows OCR + fast local CV**:
-  - Reads browser URLs via **Windows UI Automation (`IUIAutomation`)** across Firefox, Chrome, Edge, Brave, Arc, Opera, and Vivaldi.
-  - Uses built-in **Windows.Media.Ocr** (~15–40 ms on CPU) gated by a `64×36` perceptual thumbnail diff so static PDFs and notes use ~0% CPU.
-  - Runs pure-Rust visual layout analysis (color saturation, bimodal document contrast, axis-aligned edges, central motion) alongside universal PC game install-path detection (`Steam`, `Epic Games`, `Riot`, `XboxGames`, `GOG`, etc.).
-- **One-click retroactive overrides**: Pin any app or website as **Studying** or **Distraction** and immediately reclassify all matching sessions from your day.
-- **Honest 4-minute mouse-idle AFK**: Tracks mouse movement and clicks; crossing 4 minutes of inactivity marks you **AFK** and retroactively converts the preceding 4-minute stretch so walking away never inflates study time.
-- **Built-in Pomodoro timer, Brown Noise & Focus Reset**: Synced `15/3`, `25/5`, and `50/10` presets where **Break** minutes count distractions as **Neutral**, procedural Web Audio brown noise, plus a guided **Focus Reset** protocol (**Quick · 90s** or **Full · 3 min**) to pull out of doomscrolling and drop straight into a Focus block.
-- **Pure-browser Web Edition (GitHub Pages)**: [Try StudyPulse Web](https://lazuli05.github.io/studytracker/) with the exact same interface running 100% client-side (`site/index.html`) using `getDisplayMedia`, local visual CV, lazy on-device Tesseract.js (WASM) OCR, and `localStorage`—zero servers, zero uploads.
+- **Daily log** — Select a bar to revisit a day. Compare today, the week since Monday and the last seven days. The dashboard shares its night landscape, mint controls and responsive layout with [unscroll.study](https://unscroll.study/#study).
+- **Focus score** — Study time divided by study plus distracted time. An hour studying and 12 minutes distracted gives 83%. Weekly scores use the total seconds across days, so a short session counts proportionally.
+- **Activity timeline** — Review classifications and adjust your rules. A shared window or a visible app can only give an estimate of attention.
+- **Pomodoro and Focus Reset** — Pick 15, 25, 50 or a custom number of minutes, listen to brown noise, rain or breeze, or take a guided 90-second or three-minute pause.
 
-<p align="center">
-  <img src="docs/focus-reset.png" alt="Focus Reset guided protocol showing cyclic physiological sighs with animated breathing halo" width="49%">
-  <img src="docs/settings.png" alt="Clean Settings sheet with daily goal presets, custom topics, app/site overrides, and preferences" width="49%">
-</p>
+### Pick your edition
 
-### Focus Reset Protocol (Research Basis)
-1. **Clear the Loop** — Put your phone out of arm's reach and close feed tabs (*Ward et al., 2017, J. Assoc. Consumer Research*).
-2. **6 Cyclic Physiological Sighs (60s)** — Double nasal inhale + long slow exhale to engage vagal braking (*Balban, Huberman & Spiegel, 2023, Cell Reports Medicine*).
-3. **Sensory Buffer (45s)** — Eyes-closed, zero-stimulation pause with a soft completion chime to clear attention residue (*Leroy, 2009*; *Kaplan Attention Restoration Theory*).
-4. **Quiet-Eye Visual Anchor (45s)** — Steady gaze fixation to settle rapid scan-and-shift eye movements (*Vickers, 1996–2016*).
-5. **Implementation Intention** — Name one concrete 2-minute first step and launch a Focus block (*Gollwitzer, 1999, American Psychologist*).
+| Edition | Activity tracking | History |
+| --- | --- | --- |
+| [StudyPulse Web](https://lazuli05.github.io/studytracker/) | Choose a screen or window in a supported browser | This browser |
+| StudyPulse for Windows | Local Rust service with Windows OCR and visible-window analysis | Local SQLite database |
+| [Unscroll Study tracker](https://unscroll.study/#study) | Pomodoro or optional screen sharing | Guest log or optional Firebase sync and friends |
 
----
+The editions have separate histories. For cross-device progress, open **Sync & friends** on Unscroll and save your private study ID. Give friends only the public friend code. The Windows app and standalone web edition do not import or upload their logs to Unscroll.
 
-## How It Works
+## How It Works on Windows
 
 ```mermaid
 flowchart LR
@@ -72,6 +58,8 @@ flowchart LR
 ---
 
 ## Quick Start
+
+For the latest dashboard, open the web edition or build from source. The downloadable executable reflects the last tagged release.
 
 ### Option 0 — Pure Browser Web App (No Install, Any OS)
 Open **[lazuli05.github.io/studytracker](https://lazuli05.github.io/studytracker/)** in Chrome, Edge, or Firefox (or serve `site/` locally via `python -m http.server 8080 --directory site`). Uses on-device Screen Share (`getDisplayMedia`) + WASM OCR + `localStorage` with zero uploads.
@@ -128,6 +116,6 @@ cargo build --release
 
 ## Privacy & Data
 
-- **100% offline & local**: Binds strictly to `127.0.0.1` and makes zero outbound network requests.
-- **No screenshots on disk**: Screen captures live briefly in memory for OCR/CV and the live preview, and are immediately cleared when paused.
-- **Portable SQLite database**: Export any day as CSV from Settings, or delete `data/studypulse.db` to wipe everything.
+- The Windows dashboard connects to a local service at `127.0.0.1:18420`. Activity history is stored in SQLite. Treat recorded titles, URLs and text as private.
+- The standalone browser edition stores its log and short recognized text excerpts in browser storage. OCR downloads its runtime and language data, then processes frames on the device. Close the share to stop capture.
+- Exported CSV files can include activity details. Review them before sharing.
