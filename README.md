@@ -10,8 +10,11 @@
 </p>
 
 <p align="center">
+  <a href="https://lazuli05.github.io/studytracker/"><b>🌐 Open Web App (No Install)</b></a>
+  &nbsp;·&nbsp;
   <a href="https://github.com/Lazuli05/studytracker/releases/latest/download/StudyPulse.exe"><b>⬇ Download StudyPulse.exe</b></a>
-  &nbsp;·&nbsp; Windows 10 / 11 &nbsp;·&nbsp; ~2.8 MB single exe &nbsp;·&nbsp; 100% local, no API keys
+  <br>
+  <sub>Pure browser version (100% client-side CV/OCR) &nbsp;·&nbsp; Native Windows 10/11 single exe (~2.8 MB, 0% GPU)</sub>
 </p>
 
 <p align="center">
@@ -35,7 +38,8 @@
   - Runs pure-Rust visual layout analysis (color saturation, bimodal document contrast, axis-aligned edges, central motion) alongside universal PC game install-path detection (`Steam`, `Epic Games`, `Riot`, `XboxGames`, `GOG`, etc.).
 - **One-click retroactive overrides**: Pin any app or website as **Studying** or **Distraction** and immediately reclassify all matching sessions from your day.
 - **Honest 4-minute mouse-idle AFK**: Tracks mouse movement and clicks; crossing 4 minutes of inactivity marks you **AFK** and retroactively converts the preceding 4-minute stretch so walking away never inflates study time.
-- **Built-in Pomodoro timer & Focus Reset**: Synced `15/3`, `25/5`, and `50/10` presets where **Break** minutes count distractions as **Neutral**, plus a guided ~3-minute **Focus Reset** protocol to pull out of doomscrolling and drop straight into a Focus block.
+- **Built-in Pomodoro timer, Brown Noise & Focus Reset**: Synced `15/3`, `25/5`, and `50/10` presets where **Break** minutes count distractions as **Neutral**, procedural Web Audio brown noise, plus a guided **Focus Reset** protocol (**Quick · 90s** or **Full · 3 min**) to pull out of doomscrolling and drop straight into a Focus block.
+- **Pure-browser Web Edition (GitHub Pages)**: [Try StudyPulse Web](https://lazuli05.github.io/studytracker/) with the exact same interface running 100% client-side (`site/index.html`) using `getDisplayMedia`, local visual CV, lazy on-device Tesseract.js (WASM) OCR, and `localStorage`—zero servers, zero uploads.
 
 <p align="center">
   <img src="docs/focus-reset.png" alt="Focus Reset guided protocol showing cyclic physiological sighs with animated breathing halo" width="49%">
@@ -69,7 +73,10 @@ flowchart LR
 
 ## Quick Start
 
-### Option 1 — Portable single `.exe` (no install)
+### Option 0 — Pure Browser Web App (No Install, Any OS)
+Open **[lazuli05.github.io/studytracker](https://lazuli05.github.io/studytracker/)** in Chrome, Edge, or Firefox (or serve `site/` locally via `python -m http.server 8080 --directory site`). Uses on-device Screen Share (`getDisplayMedia`) + WASM OCR + `localStorage` with zero uploads.
+
+### Option 1 — Portable single `.exe` (Windows, no install)
 1. Download [`StudyPulse.exe`](https://github.com/Lazuli05/studytracker/releases/latest/download/StudyPulse.exe) and place it in any folder.
 2. Run it—your browser opens `http://127.0.0.1:18420/`. History is stored beside the exe in `data/studypulse.db`.
 3. Close the browser tab for > 5 seconds whenever you're done and `StudyPulse.exe` exits automatically.
@@ -112,7 +119,9 @@ cargo build --release
 | `src/classifier.rs` | Activity classification, split-screen combination rules, game detection, and user overrides |
 | `src/storage.rs` | Embedded SQLite (`rusqlite`) schema, daily timelines, overrides, and CSV export |
 | `src/server.rs` | `axum` HTTP & WebSocket server serving the dashboard and live updates |
-| `web/index.html` | Single-file web frontend dashboard, Focus Reset UI, and Settings sheet |
+| `web/index.html` | Single-file frontend dashboard embedded into the native Rust app |
+| `site/index.html` | Standalone pure HTML + JS web edition deployed to GitHub Pages (`getDisplayMedia` + WASM OCR + `localStorage`) |
+| `.github/workflows/pages.yml` | GitHub Actions workflow deploying `site/` to GitHub Pages |
 | `install.bat` / `install.ps1` | Release build and per-user Windows installer (with `uninstall.ps1`) |
 
 ---

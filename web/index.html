@@ -98,6 +98,15 @@
     font-weight: 700;
     letter-spacing: -0.025em;
   }
+  .brand-pill {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-3);
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+  }
 
   .date-pill {
     display: inline-flex;
@@ -172,6 +181,11 @@
   .pill-btn.reset-cta:hover {
     background: linear-gradient(135deg, rgba(90, 200, 250, 0.22), rgba(30, 215, 96, 0.22));
     border-color: rgba(90, 200, 250, 0.5);
+  }
+  .pill-btn.active-sound {
+    background: rgba(90, 200, 250, 0.15);
+    border-color: rgba(90, 200, 250, 0.4);
+    color: var(--cyan);
   }
 
   /* ── Pomodoro Strip (Apple / Spotify Media Bar) ─────────────────── */
@@ -1358,6 +1372,7 @@
     <div class="brand">
       <div id="brandOrb" class="brand-orb"></div>
       <span class="brand-name">StudyPulse</span>
+      <span class="brand-pill">Desktop · Local</span>
     </div>
 
     <div class="date-pill">
@@ -1490,6 +1505,7 @@
         <button class="seg-btn active" data-f="25" data-r="5">25/5</button>
         <button class="seg-btn" data-f="50" data-r="10">50/10</button>
       </div>
+      <button id="noiseBtn" class="pill-btn" title="Procedural Web Audio brown noise (0 KB audio)">Brown Noise</button>
       <button id="pomoPlayBtn" class="pomo-play">Start Focus</button>
       <button id="pomoSkipBtn" class="circle-btn" title="Skip to break / next phase" aria-label="Skip phase">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
@@ -1799,12 +1815,25 @@
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
 
-  // Gentle Apple-like two-note Web Audio chime (zero audio files)
+  // Web Audio: Gentle two-note chime + Procedural Brown Noise (0 KB audio files)
+  let audioCtx = null;
+  let noiseNode = null;
+  let noiseGain = null;
+  let noiseOn = false;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
   function playSoftChime(kind = 'focus') {
     try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      const ctx = new Ctx();
+      const ctx = ensureAudio();
+      if (!ctx) return;
       const notes = kind === 'rest' ? [523.25, 659.25] : [659.25, 783.99];
       notes.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
@@ -1820,6 +1849,49 @@
         osc.stop(t0 + 0.6);
       });
     } catch (_) {}
+  }
+
+  function toggleBrownNoise() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    if (noiseOn) {
+      try {
+        noiseGain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.2);
+        setTimeout(() => { try { noiseNode.stop(); noiseNode.disconnect(); } catch (_) {} }, 240);
+      } catch (_) {}
+      noiseOn = false;
+      $('noiseBtn').classList.remove('active-sound');
+      $('noiseBtn').textContent = 'Brown Noise';
+      return;
+    }
+    const bufLen = ctx.sampleRate * 4;
+    const buffer = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let lastOut = 0.0;
+    for (let i = 0; i < bufLen; i++) {
+      const white = Math.random() * 2 - 1;
+      lastOut = (lastOut + 0.02 * white) / 1.02;
+      data[i] = lastOut * 3.0;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 420;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + 0.35);
+
+    src.connect(filter).connect(gain).connect(ctx.destination);
+    src.start();
+    noiseNode = src;
+    noiseGain = gain;
+    noiseOn = true;
+    $('noiseBtn').classList.add('active-sound');
+    $('noiseBtn').textContent = 'Brown Noise · On';
   }
 
   function currentPomoRemaining() {
@@ -2410,6 +2482,7 @@
   });
 
   // Pomodoro Controls
+  $('noiseBtn').addEventListener('click', toggleBrownNoise);
   $('pomoPlayBtn').addEventListener('click', () => {
     if (pomoState && pomoState.running) sendPomoAction({ action: 'pause' });
     else sendPomoAction({ action: 'start' });
@@ -2426,8 +2499,9 @@
     });
   });
 
-  // ── Guided "Reset & Lock In" Protocol (Evidence-Based) ───────────
+  // ── Guided "Focus Reset" Protocol (Quick 90s + Full 3 min) ───────
   let resetStep = 0;
+  let resetMode = 'full'; // 'quick' | 'full'
   let resetTimerId = null;
   let resetFocusMins = 15;
   let resetRestMins = 3;
@@ -2470,14 +2544,18 @@
 
     backBtn.textContent = resetStep === 0 ? 'Cancel' : 'Back';
     skipBtn.style.display = (resetStep >= 1 && resetStep <= 3) ? 'inline-block' : 'none';
+    const quick = resetMode === 'quick';
 
     if (resetStep === 0) {
       nextBtn.style.display = 'inline-block';
-      nextBtn.textContent = 'Start 3-Min Reset';
+      nextBtn.textContent = quick ? 'Start 90s Reset' : 'Start 3-Min Reset';
       stage.innerHTML = `
         <div class="reset-kicker">Step 1 of 5 · Clear the Loop</div>
         <div class="reset-h2">Remove the triggers first</div>
-        <div class="reset-desc">Short-form feeds train rapid 15–30s reward switching. Before trying to force focus, clear the cues competing for working memory.</div>
+        <div class="seg-control" id="resetModeToggle">
+          <button class="seg-btn ${quick ? 'active' : ''}" data-m="quick">Quick · 90s</button>
+          <button class="seg-btn ${!quick ? 'active' : ''}" data-m="full">Full · 3 min</button>
+        </div>
         <div class="check-list">
           <div class="check-item ${resetChecks[0] ? 'checked' : ''}" data-ck="0">
             <span class="check-box">${resetChecks[0] ? '✓' : ''}</span>
@@ -2485,11 +2563,14 @@
           </div>
           <div class="check-item ${resetChecks[1] ? 'checked' : ''}" data-ck="1">
             <span class="check-box">${resetChecks[1] ? '✓' : ''}</span>
-            <span>Close Reels, YouTube, or social feed tabs</span>
+            <span>Close Reels, TikTok, YouTube, or social feed tabs</span>
           </div>
         </div>
         <div class="reset-cite">Evidence: Mere presence of a silent phone on your desk measurably reduces working memory capacity (Ward et al., 2017, <i>J. Assoc. Consumer Research</i>).</div>
       `;
+      stage.querySelectorAll('#resetModeToggle .seg-btn').forEach(b => {
+        b.addEventListener('click', () => { resetMode = b.dataset.m; renderResetStep(); });
+      });
       stage.querySelectorAll('.check-item').forEach(el => {
         el.addEventListener('click', () => {
           const i = Number(el.dataset.ck);
@@ -2499,16 +2580,17 @@
       });
     } else if (resetStep === 1) {
       nextBtn.style.display = 'none';
-      const totalSecs = 60;
+      const cycles = quick ? 3 : 6;
+      const totalSecs = cycles * 10;
       const startMs = Date.now();
       stage.innerHTML = `
         <div class="reset-kicker">Step 2 of 5 · Autonomic Downshift</div>
-        <div class="reset-h2">6 Cyclic Physiological Sighs</div>
+        <div class="reset-h2">${cycles} Cyclic Physiological Sighs</div>
         <div class="breath-arena">
           <div id="breathHalo" class="breath-halo"></div>
-          <div id="breathPhase" class="breath-phase">Inhale deeply</div>
+          <div id="breathPhase" class="breath-phase">Inhale through nose</div>
         </div>
-        <div id="breathMeta" class="breath-timer num">Breath 1 of 6 · 60s left</div>
+        <div id="breathMeta" class="breath-timer num">Breath 1 of ${cycles} · ${totalSecs}s left</div>
         <div class="reset-cite">Double nasal inhale + long slow exhale activates vagal braking and lowers physiological arousal faster than meditation (Balban, Huberman &amp; Spiegel, 2023, <i>Cell Reports Medicine</i>).</div>
       `;
       const updateBreath = () => {
@@ -2519,7 +2601,7 @@
           renderResetStep();
           return;
         }
-        const cycleIdx = Math.min(6, Math.floor(elapsed / 10) + 1);
+        const cycleIdx = Math.min(cycles, Math.floor(elapsed / 10) + 1);
         const t = elapsed % 10;
         const halo = $('breathHalo');
         const phase = $('breathPhase');
@@ -2536,19 +2618,19 @@
           halo.style.transition = 'transform 5.8s cubic-bezier(0.37, 0, 0.63, 1)';
           halo.style.transform = 'scale(0.55)';
         }
-        $('breathMeta').textContent = `Breath ${cycleIdx} of 6 · ${Math.ceil(totalSecs - elapsed)}s left`;
+        $('breathMeta').textContent = `Breath ${cycleIdx} of ${cycles} · ${Math.ceil(totalSecs - elapsed)}s left`;
       };
       updateBreath();
       resetTimerId = setInterval(updateBreath, 200);
     } else if (resetStep === 2) {
       nextBtn.style.display = 'none';
-      const totalSecs = 45;
+      const totalSecs = quick ? 20 : 45;
       const startMs = Date.now();
       stage.innerHTML = `
         <div class="reset-kicker">Step 3 of 5 · Sensory Buffer</div>
         <div class="reset-h2">Close your eyes &amp; do nothing</div>
-        <div id="bufferClock" class="buffer-clock num">45s</div>
-        <div class="reset-desc">Let your eyes rest off-screen. A gentle chime will play when 45 seconds are up so you don't need to watch the clock.</div>
+        <div id="bufferClock" class="buffer-clock num">${totalSecs}s</div>
+        <div class="reset-desc">Let your eyes rest off-screen. A gentle chime will play when ${totalSecs} seconds are up so you don't need to watch the clock.</div>
         <div class="reset-cite">A brief zero-stimulation buffer clears attention residue after rapid context switching (Leroy, 2009; Attention Restoration Theory, Kaplan).</div>
       `;
       resetTimerId = setInterval(() => {
@@ -2563,14 +2645,14 @@
       }, 250);
     } else if (resetStep === 3) {
       nextBtn.style.display = 'none';
-      const totalSecs = 45;
+      const totalSecs = quick ? 25 : 45;
       const startMs = Date.now();
       stage.innerHTML = `
         <div class="reset-kicker">Step 4 of 5 · Quiet-Eye Anchor</div>
         <div class="reset-h2">Hold your gaze on the center dot</div>
         <div class="fixation-arena">
           <div class="fixation-dot"></div>
-          <span id="fixClock" class="fixation-count num">45s</span>
+          <span id="fixClock" class="fixation-count num">${totalSecs}s</span>
         </div>
         <div class="reset-desc">Blink naturally, but resist darting your eyes around. Steady visual fixation calms the "scan-and-shift" reflex from scrolling.</div>
         <div class="reset-cite">Sustained gaze fixation engages the dorsal fronto-parietal network to lock top-down attention ("Quiet Eye", Vickers, 1996–2016).</div>
