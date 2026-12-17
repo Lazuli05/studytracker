@@ -374,7 +374,41 @@
     line-height: 1.05;
     color: #fff;
   }
-  .goal-of { font-size: 13.5px; color: var(--dim); margin-left: 6px; font-weight: 460; }
+  .goal-of { font-size: 13.5px; color: var(--dim); font-weight: 460; }
+  .activity-summary {
+    display: grid; grid-template-columns: minmax(0, 166px) minmax(148px, 190px);
+    align-items: center; justify-content: space-evenly; gap: clamp(16px, 3vw, 34px);
+    padding: 4px 0 8px;
+  }
+  .time-ring {
+    position: relative; aspect-ratio: 1; width: 100%; container-type: inline-size;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  }
+  #activityArc {
+    position: absolute; inset: 0; border-radius: 50%; background: #2c333f;
+    -webkit-mask: radial-gradient(closest-side, transparent 84%, #000 85%);
+    mask: radial-gradient(closest-side, transparent 84%, #000 85%);
+  }
+  #ringTime { font-size: clamp(19px, 18cqw, 30px); white-space: nowrap; }
+  #ringTime.long-time { font-size: 14cqw; }
+  #ringCaption { color: var(--dim); font-size: 12px; }
+  .activity-key { display: grid; gap: 13px; color: #c5cfdd; font-size: 14px; }
+  .activity-key > div { display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 9px; }
+  .activity-key b { color: #f1f6fa; font-weight: 600; }
+  .goal-box { container-type: inline-size; }
+  @container (max-width: 345px) {
+    .activity-summary { gap: 14px; grid-template-columns: minmax(0, 145px) minmax(125px, 1fr); }
+    .activity-key { font-size: 13px; gap: 9px; }
+    .activity-key > div { gap: 6px; }
+  }
+  @container (max-width: 270px) {
+    .activity-summary { grid-template-columns: 1fr; }
+    .time-ring { max-width: 145px; justify-self: center; }
+    .activity-key { grid-template-columns: 1fr 1fr; font-size: 12px; column-gap: 15px; }
+  }
+  @container (max-width: 240px) {
+    .activity-key { grid-template-columns: 1fr; }
+  }
   .goal-pct { font-size: 13.5px; font-weight: 620; color: var(--mint); }
   .goal-track {
     height: 7px;
@@ -589,7 +623,7 @@
   .tl-seg.studying { background: linear-gradient(180deg, #98f3dd, #58c7ac); }
   .tl-seg.distracted { background: linear-gradient(180deg, #ff8f99, #db5864); }
   .tl-seg.idle { background: linear-gradient(180deg, #f5cd7c, #c7963b); }
-  .tl-seg.neutral { background: #2c333f; }
+  .tl-seg.neutral, .leg-dot.n, .feed-dot.neutral { background: #96aac7; }
   .tl-seg.gap {
     background: repeating-linear-gradient(-45deg, rgba(255,255,255,0.06), rgba(255,255,255,0.06) 4px, transparent 4px, transparent 9px);
     border-left: 1px solid rgba(255,255,255,0.09);
@@ -685,7 +719,6 @@
   .feed-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .feed-dot.studying { background: var(--mint); }
   .feed-dot.distracted { background: var(--coral); }
-  .feed-dot.neutral { background: #5a6472; }
   .feed-dot.idle { background: var(--amber); }
   .feed-text { min-width: 0; }
   .feed-title { font-size: 13.5px; font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1143,11 +1176,21 @@
       </div>
 
       <div id="goalBox" class="goal-box" title="Click to change daily study goal">
-        <div class="goal-top">
-          <div>
-            <span id="ringTime" class="goal-big num">0m</span>
-            <span id="ringGoal" class="goal-of num">of 3h goal</span>
+        <div class="activity-summary" role="group" aria-label="Share of tracked time">
+          <div class="time-ring">
+            <div id="activityArc" aria-hidden="true"></div>
+            <span id="ringTime" class="goal-big num">0s</span>
+            <span id="ringCaption">Studied</span>
           </div>
+          <div class="activity-key num">
+            <div><span class="leg-dot s"></span>Studying<b id="shareStudy">—</b></div>
+            <div><span class="leg-dot d"></span>Distracted<b id="shareDist">—</b></div>
+            <div><span class="leg-dot n"></span>Neutral<b id="shareNeutral">—</b></div>
+            <div><span class="leg-dot a"></span>AFK<b id="shareIdle">—</b></div>
+          </div>
+        </div>
+        <div class="goal-top">
+          <span id="ringGoal" class="goal-of num">Daily goal · 3h</span>
           <span id="goalPct" class="goal-pct num">0%</span>
         </div>
         <div class="goal-track"><div id="goalFill" class="goal-fill"></div></div>
@@ -1251,6 +1294,7 @@
       <div id="tlLegend" class="tl-legend num">
         <span class="leg-item"><span class="leg-dot s"></span> Studying 0%</span>
         <span class="leg-item"><span class="leg-dot d"></span> Distracted 0%</span>
+        <span class="leg-item"><span class="leg-dot n"></span> Neutral 0%</span>
         <span class="leg-item"><span class="leg-dot a"></span> AFK 0%</span>
       </div>
     </div>
@@ -1935,7 +1979,7 @@
       : 'No readable on-screen text captured for this frame.';
 
     if (selectedDate === snap.date) {
-      updateGoalBox(snap.today_study_secs, snap.today_distracted_secs, snap.today_focus_score, snap.current_streak_secs);
+      updateGoalBox(snap.today_study_secs, snap.today_distracted_secs, snap.today_neutral_secs, snap.today_idle_secs, snap.today_focus_score, snap.current_streak_secs);
     }
 
     const ram = snap.process_stats ? snap.process_stats.ram_mb.toFixed(0) : '—';
@@ -1949,11 +1993,42 @@
     }
   }
 
-  function updateGoalBox(studySecs, distractSecs, focusScore, streakSecs) {
+  // Activity ring: each state's share of all tracked time (largest-remainder rounding, so shares add to 100%).
+  function activityShares(seconds) {
+    const total = seconds.reduce((a, b) => a + (b || 0), 0);
+    const exact = seconds.map(s => (s || 0) * 100 / (total || 1));
+    const shares = exact.map(Math.floor);
+    const order = [0, 1, 2, 3].sort((a, b) => (exact[b] - shares[b]) - (exact[a] - shares[a]));
+    const remainder = total ? 100 - shares.reduce((a, b) => a + b, 0) : 0;
+    for (let i = 0; i < remainder; i++) shares[order[i]]++;
+    return { total, exact, labels: shares.map(v => total ? v + '%' : '—') };
+  }
+
+  function renderActivityRing(seconds) {
+    const colors = ['var(--mint)', 'var(--coral)', '#96aac7', 'var(--amber)'];
+    const ids = ['shareStudy', 'shareDist', 'shareNeutral', 'shareIdle'];
+    const { total, exact, labels } = activityShares(seconds);
+    let end = 0;
+    const stops = seconds.map((s, i) => {
+      const start = end;
+      end += exact[i];
+      const item = $(ids[i]);
+      item.textContent = labels[i];
+      item.parentElement.title = fmtDur(s || 0);
+      return `${colors[i]} ${start}% ${end}%`;
+    });
+    $('activityArc').style.background = total ? `conic-gradient(${stops.join(',')})` : '';
+    const label = fmtDur(seconds[0] || 0);
+    $('ringTime').textContent = label;
+    $('ringTime').classList.toggle('long-time', label.length > 6);
+    return labels;
+  }
+
+  function updateGoalBox(studySecs, distractSecs, neutralSecs, idleSecs, focusScore, streakSecs) {
     const goalSecs = Math.max(60, selectedGoalMins * 60);
     const pct = Math.min(1, studySecs / goalSecs);
-    $('ringTime').textContent = fmtDur(studySecs);
-    $('ringGoal').textContent = `of ${fmtDur(goalSecs)} goal`;
+    renderActivityRing([studySecs, distractSecs, neutralSecs, idleSecs]);
+    $('ringGoal').textContent = `Daily goal · ${fmtDur(goalSecs)}`;
     $('goalPct').textContent = `${Math.round(pct * 100)}%`;
     $('goalFill').style.width = `${(pct * 100).toFixed(1)}%`;
 
@@ -1987,7 +2062,7 @@
     $('recentCount').textContent = day.date === today ? 'Today' : day.date;
 
     const streak = day.date === today && lastLive ? lastLive.current_streak_secs : day.best_streak_secs;
-    updateGoalBox(day.study_secs, day.distracted_secs, day.focus_score, streak);
+    updateGoalBox(day.study_secs, day.distracted_secs, day.neutral_secs, day.idle_secs, day.focus_score, streak);
 
     // Real Wall-Clock Timeline
     const blocks = (day.blocks || []).filter(b => b.category !== 'tracker_ui');
@@ -2050,12 +2125,12 @@
       $('tlHover').textContent = 'Hover any segment or sleep gap to inspect';
     }
 
-    const totalT = (day.study_secs || 0) + (day.distracted_secs || 0) + (day.neutral_secs || 0) + (day.idle_secs || 0);
-    const pOf = (v) => totalT > 0 ? Math.round((v / totalT) * 100) : 0;
+    const shares = activityShares([day.study_secs, day.distracted_secs, day.neutral_secs, day.idle_secs]).labels;
     $('tlLegend').innerHTML = `
-      <span class="leg-item"><span class="leg-dot s"></span> Studying ${pOf(day.study_secs)}%</span>
-      <span class="leg-item"><span class="leg-dot d"></span> Distracted ${pOf(day.distracted_secs)}%</span>
-      <span class="leg-item"><span class="leg-dot a"></span> AFK ${pOf(day.idle_secs)}%</span>
+      <span class="leg-item"><span class="leg-dot s"></span> Studying ${shares[0]}</span>
+      <span class="leg-item"><span class="leg-dot d"></span> Distracted ${shares[1]}</span>
+      <span class="leg-item"><span class="leg-dot n"></span> Neutral ${shares[2]}</span>
+      <span class="leg-item"><span class="leg-dot a"></span> AFK ${shares[3]}</span>
       ${sleepSecs >= 60 ? `<span class="leg-item"><span class="leg-dot g"></span> Asleep / Closed ${fmtDur(sleepSecs)}</span>` : ''}
     `;
 

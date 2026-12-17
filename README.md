@@ -10,11 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://lazuli05.github.io/studytracker/"><b>🌐 Open Web App (No Install)</b></a>
-  &nbsp;·&nbsp;
   <a href="https://github.com/Lazuli05/studytracker/releases/latest/download/StudyPulse.exe"><b>⬇ Download StudyPulse.exe</b></a>
   <br>
-  <sub>Local browser edition &nbsp;·&nbsp; Windows 10/11 &nbsp;·&nbsp; <a href="https://unscroll.study/#study">Sync and friends on unscroll.study</a></sub>
+  <sub>Windows 10/11 &nbsp;·&nbsp; <a href="https://unscroll.study/#study">In the browser, sync and friends on unscroll.study</a></sub>
 </p>
 
 <p align="center">
@@ -28,6 +26,7 @@
 
 - **Daily log** — Select a bar to revisit a day. Compare today, the week since Monday and the last seven days. The dashboard shares its night landscape, mint controls and responsive layout with [unscroll.study](https://unscroll.study/#study).
 - **Focus score** — Study time divided by study plus distracted time. An hour studying and 12 minutes distracted gives 83%. Weekly scores use the total seconds across days, so a short session counts proportionally.
+- **Activity ring** — Study time sits in the center. The colors show how the selected day's tracked time split between studying, distraction, neutral activity and AFK.
 - **Activity timeline** — Review classifications and adjust your rules. A shared window or a visible app can only give an estimate of attention.
 - **Pomodoro and Focus Reset** — Pick 15, 25, 50 or a custom number of minutes, listen to brown noise, rain or breeze, or take a guided 90-second or three-minute pause.
 
@@ -35,11 +34,10 @@
 
 | Edition | Activity tracking | History |
 | --- | --- | --- |
-| [StudyPulse Web](https://lazuli05.github.io/studytracker/) | Choose a screen or window in a supported browser | This browser |
 | StudyPulse for Windows | Local Rust service with Windows OCR and visible-window analysis | Local SQLite database |
 | [Unscroll Study tracker](https://unscroll.study/#study) | Pomodoro or optional screen sharing | Guest log or optional Firebase sync and friends |
 
-The editions have separate histories. For cross-device progress, open **Sync & friends** on Unscroll and save your private study ID. Give friends only the public friend code. The Windows app and standalone web edition do not import or upload their logs to Unscroll.
+The editions have separate histories. For cross-device progress, open **Sync & friends** on Unscroll and save your private study ID. Give friends only the public friend code. The Windows app does not import or upload their logs to Unscroll.
 
 ## How It Works on Windows
 
@@ -59,10 +57,7 @@ flowchart LR
 
 ## Quick Start
 
-For the latest dashboard, open the web edition or build from source. The downloadable executable reflects the last tagged release.
-
-### Option 0 — Pure Browser Web App (No Install, Any OS)
-Open **[lazuli05.github.io/studytracker](https://lazuli05.github.io/studytracker/)** in Chrome, Edge, or Firefox (or serve `site/` locally via `python -m http.server 8080 --directory site`). Uses on-device Screen Share (`getDisplayMedia`) + WASM OCR + `localStorage` with zero uploads.
+For the latest dashboard, build from source. The downloadable executable reflects the last tagged release. To track study time in a browser instead, use [unscroll.study](https://unscroll.study/#study).
 
 ### Option 1 — Portable single `.exe` (Windows, no install)
 1. Download [`StudyPulse.exe`](https://github.com/Lazuli05/studytracker/releases/latest/download/StudyPulse.exe) and place it in any folder.
@@ -108,8 +103,6 @@ cargo build --release
 | `src/storage.rs` | Embedded SQLite (`rusqlite`) schema, daily timelines, overrides, and CSV export |
 | `src/server.rs` | `axum` HTTP & WebSocket server serving the dashboard and live updates |
 | `web/index.html` | Single-file frontend dashboard embedded into the native Rust app |
-| `site/index.html` | Standalone pure HTML + JS web edition deployed to GitHub Pages (`getDisplayMedia` + WASM OCR + `localStorage`) |
-| `.github/workflows/pages.yml` | GitHub Actions workflow deploying `site/` to GitHub Pages |
 | `install.bat` / `install.ps1` | Release build and per-user Windows installer (with `uninstall.ps1`) |
 
 ---
@@ -117,5 +110,4 @@ cargo build --release
 ## Privacy & Data
 
 - The Windows dashboard connects to a local service at `127.0.0.1:18420`. Activity history is stored in SQLite. Treat recorded titles, URLs and text as private.
-- The standalone browser edition stores its log and short recognized text excerpts in browser storage. OCR downloads its runtime and language data, then processes frames on the device. Close the share to stop capture.
 - Exported CSV files can include activity details. Review them before sharing.
